@@ -7,7 +7,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- html5-qrcode for Michigan Lottery ITF-14 / Interleaved 2 of 5 & Code 128 Camera Scanning -->
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-  <!-- jsPDF (pure vector/table PDF generation — 100% reliable, never blank!) -->
+  <!-- jsPDF (pure vector/table PDF generation — reliable, never blank) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <style>
     body {
@@ -116,7 +116,7 @@
        ============================================================ -->
   <div id="appScreenWrapper" class="flex-1 flex flex-col">
 
-    <!-- 1. Ultra-Clean Compact Top Header (No Sync Button Clutter) -->
+    <!-- 1. Ultra-Clean Compact Top Header -->
     <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 px-3 py-2 shadow-xs">
       <div class="max-w-5xl mx-auto flex items-center justify-between gap-2">
         <div class="min-w-0">
@@ -159,7 +159,7 @@
           <span class="w-2.5 h-2.5 rounded-full bg-indigo-600 animate-ping"></span>
           <div>
             <p class="text-xs font-black text-indigo-950">Scanner Gun Active (Slot #<span id="gunActiveSlotLabel">1</span>)</p>
-            <p class="text-[10px] text-indigo-800 font-medium">Pull trigger on back barcode — auto-extracts 3-digit ticket # &amp; advances.</p>
+            <p class="text-[10px] text-indigo-800 font-medium">Pull trigger on back barcode — auto-extracts 3-digit ticket # &amp; advances (3s double-scan protection active).</p>
           </div>
         </div>
         <div class="flex items-center gap-1.5 w-full sm:w-auto">
@@ -206,7 +206,7 @@
                 <li><strong>If NO tickets sold (Open = Close):</strong> Do not type digits—just tap the blue <strong>NO CHANGE (0 Sold &rarr;)</strong> button.</li>
               </ul>
             </li>
-            <li><strong>Check Progress Before Finishing:</strong> Tap the <strong>Pending</strong> filter tab to make sure no active slots were missed (<code>62 / 62</code> checked).</li>
+            <li><strong>Check Progress Before Finishing:</strong> Tap the <strong>Pending</strong> filter tab to make sure no active slots were missed (<code>62 / 62</code> checked), and watch for any yellow-highlighted cards where <code>Close &gt; Open</code>.</li>
             <li><strong>Finish &amp; Share Your Shift:</strong> Tap the green <strong>Save &amp; Roll Shift</strong> button. When prompted, share the <strong>1-Page PDF</strong> (WhatsApp/Text/Email) or print it, and the app automatically rolls your closing numbers forward as the next shift's opening numbers.</li>
           </ol>
         </div>
@@ -218,7 +218,7 @@
             <li><span class="inline-block bg-blue-600 text-white font-bold px-1.5 py-0.5 rounded text-[10px]">NO CHANGE (0 Sold &rarr;)</span> Copies <strong>Open #</strong> to <strong>Close #</strong> (0 sold), marks the slot checked, and jumps to the next slot in 1 tap.</li>
             <li><span class="inline-block bg-purple-600 text-white font-bold px-1.5 py-0.5 rounded text-[10px]">+ NEW PACK (Mid-Shift)</span> Use when a pack runs out and you load a new pack during your shift. Pick the new pack's top ticket # (<code>099</code>, <code>059</code>, <code>029</code>, or <code>019</code>) and the app adds the old pack's sold tickets automatically.</li>
             <li><span class="inline-block bg-amber-500 text-slate-950 font-bold px-1.5 py-0.5 rounded text-[10px]">SOLD OUT (Through 000)</span> Use when a pack sells completely down through ticket <code>000</code> and the slot is now empty.</li>
-            <li><span class="inline-block bg-slate-200 text-slate-800 font-bold px-1.5 py-0.5 rounded text-[10px]">EMPTY SLOT</span> Marks a slot that started empty and is still empty (0 sold).</li>
+            <li><span class="inline-block bg-red-800 text-white font-bold px-1.5 py-0.5 rounded text-[10px]">EMPTY SLOT</span> Frames the slot in red and marks it <strong>EMPTY</strong> in dark red (0 sold) so empty bins stand out clearly.</li>
             <li><span class="inline-block bg-emerald-600 text-white font-bold px-1.5 py-0.5 rounded text-[10px]">NEXT SLOT &rarr;</span> Saves a 1- or 2-digit number if typed; if <code>CLOSE #</code> is blank (<code>---</code>), skips to the next slot <em>without</em> marking it checked.</li>
             <li><span class="inline-block bg-white border border-slate-300 text-slate-800 font-bold px-1.5 py-0.5 rounded text-[10px]">&larr; / &rarr;</span> Moves backward or forward between slots without changing any numbers.</li>
             <li><span class="inline-block bg-emerald-50 border border-emerald-400 text-emerald-800 font-bold px-1.5 py-0.5 rounded text-[10px]">Auto-Next 3-Digit ON</span> Automatically saves and advances the moment you tap the 3rd digit. Tap it to switch to Manual if needed.</li>
@@ -231,7 +231,7 @@
         </div>
       </div>
       
-      <!-- 2. Compact Shift Meta Card (Slots Checked moved inline into Progress label!) -->
+      <!-- 2. Compact Shift Meta Card -->
       <div class="bg-white border border-slate-200 rounded-2xl p-2.5 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs shadow-xs">
         <div>
           <label class="block text-slate-500 text-[10px] uppercase font-extrabold tracking-wider mb-0.5">
@@ -296,7 +296,7 @@
         <span id="lastScanBadge" class="text-[10px] font-semibold text-slate-500 truncate">Tap card &rarr; App Keypad</span>
       </div>
 
-      <!-- 5. 62 Lottery Slot Cards (Read-Only Display Tiles — App Keypad Only!) -->
+      <!-- 5. 62 Lottery Slot Cards -->
       <div id="binsGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 pt-0.5"></div>
     </main>
   </div>
@@ -422,7 +422,7 @@
         <button onclick="kpPress('4')" class="bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-900 border border-slate-300 border-b-2 font-black text-xl py-2 rounded-xl shadow-xs">4</button>
         <button onclick="kpPress('5')" class="bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-900 border border-slate-300 border-b-2 font-black text-xl py-2 rounded-xl shadow-xs">5</button>
         <button onclick="kpPress('6')" class="bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-900 border border-slate-300 border-b-2 font-black text-xl py-2 rounded-xl shadow-xs">6</button>
-        <button onclick="markBinEmptySkip()" class="bg-slate-200 hover:bg-slate-300 active:bg-slate-400 text-slate-800 border border-slate-300 border-b-2 font-extrabold text-[10px] leading-tight py-1.5 rounded-xl shadow-xs">EMPTY<br>SLOT</button>
+        <button onclick="markBinEmptySkip()" class="bg-red-800 hover:bg-red-700 active:bg-red-900 text-white border border-red-950 border-b-2 font-extrabold text-[10px] leading-tight py-1.5 rounded-xl shadow-xs">EMPTY<br>SLOT</button>
 
         <button onclick="kpPress('7')" class="bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-900 border border-slate-300 border-b-2 font-black text-xl py-2 rounded-xl shadow-xs">7</button>
         <button onclick="kpPress('8')" class="bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-900 border border-slate-300 border-b-2 font-black text-xl py-2 rounded-xl shadow-xs">8</button>
@@ -663,6 +663,10 @@
     let isCameraRunning = false;
     let gunModeActive = false;
 
+    // 3-Second Duplicate-Barcode Cooldown State
+    let lastScannedBarcode = "";
+    let lastScannedTimestamp = 0;
+
     let npTargetField = 'npStart';
     let npStartBuffer = '099';
     let npCloseBuffer = '';
@@ -670,6 +674,18 @@
 
     let cloudPushTimer = null;
     let isPushingToCloud = false;
+
+    function isDuplicateScan(rawBarcode) {
+      const clean = String(rawBarcode || '').trim();
+      if (!clean) return true;
+      const now = Date.now();
+      if (clean === lastScannedBarcode && (now - lastScannedTimestamp) < 3000) {
+        return true;
+      }
+      lastScannedBarcode = clean;
+      lastScannedTimestamp = now;
+      return false;
+    }
 
     function toggleHelpGuide() {
       document.getElementById('helpGuideBanner').classList.toggle('hidden');
@@ -755,7 +771,7 @@
     }
 
     // ========================================================
-    // AUTOMATIC REAL-TIME SYNC (ZERO MANUAL SYNC BUTTON)
+    // AUTOMATIC REAL-TIME SYNC
     // ========================================================
     function pushLiveStateToCloud() {
       if (isEditingPreviousShift) return;
@@ -797,7 +813,6 @@
     }
 
     async function pullLiveStateFromCloud(isBackgroundPoll = false) {
-      // Do not overwrite while user is typing digits, editing a modal, or pushing local changes
       if (isEditingPreviousShift || isPushingToCloud || kpBuffer !== "") return;
       if (!document.getElementById('newPackModal').classList.contains('hidden')) return;
       if (!document.getElementById('manualEditModal').classList.contains('hidden')) return;
@@ -886,17 +901,14 @@
       renderBins();
       updateKeypadHeader();
 
-      // Immediate pull on load
       pullLiveStateFromCloud(false);
 
-      // Auto-sync whenever cashier switches back to this browser tab / phone screen
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "visible") {
           pullLiveStateFromCloud(true);
         }
       });
 
-      // Quiet background poll every 10 seconds when tab is visible
       setInterval(() => {
         if (document.visibilityState === "visible") {
           pullLiveStateFromCloud(true);
@@ -1028,6 +1040,10 @@
         if (currentFilter === 'scanned' && !bin.scanned) return;
 
         const isSelected = (bin.slot === activeSlotNum);
+        const isPureEmpty = (bin.empty && !bin.soldOut);
+        // Silent Visual Guardrail: flag if Close > Open (likely forgot + NEW PACK)
+        const isCloseAboveOpen = (!isPureEmpty && !bin.soldOut && bin.close !== null && Number(bin.open) > 0 && Number(bin.close) > Number(bin.open));
+
         const priceBadgeClasses = getPriceColorClasses(bin.price);
         const headerTint = getCardHeaderTint(bin.price);
 
@@ -1039,30 +1055,75 @@
           }
         };
 
-        card.className = `rounded-2xl border-2 overflow-hidden transition-all cursor-pointer select-none ${
-          isSelected
-            ? 'bg-blue-50/70 border-blue-500 ring-2 ring-blue-400/40 shadow-md'
-            : bin.scanned 
-              ? 'bg-white border-emerald-400 shadow-xs' 
-              : 'bg-white border-slate-200 hover:border-slate-300 shadow-xs'
-        }`;
+        // Card border & background priority:
+        // 1. Yellow warning if Close > Open
+        // 2. Red frame if EMPTY
+        // 3. Blue ring if active slot
+        // 4. Emerald border if checked
+        let cardBorderClasses = '';
+        if (isCloseAboveOpen) {
+          cardBorderClasses = isSelected
+            ? 'bg-amber-50 border-amber-500 ring-2 ring-amber-400/70 shadow-md'
+            : 'bg-amber-50/75 border-amber-400 shadow-xs';
+        } else if (isPureEmpty) {
+          cardBorderClasses = isSelected
+            ? 'bg-red-50/70 border-red-600 ring-2 ring-red-400/60 shadow-md'
+            : 'bg-red-50/35 border-red-500 shadow-xs';
+        } else if (isSelected) {
+          cardBorderClasses = 'bg-blue-50/70 border-blue-500 ring-2 ring-blue-400/40 shadow-md';
+        } else if (bin.scanned) {
+          cardBorderClasses = 'bg-white border-emerald-400 shadow-xs';
+        } else {
+          cardBorderClasses = 'bg-white border-slate-200 hover:border-slate-300 shadow-xs';
+        }
+
+        card.className = `rounded-2xl border-2 overflow-hidden transition-all cursor-pointer select-none ${cardBorderClasses}`;
 
         let closeDisplayVal = '--';
         if (bin.soldOut) {
           closeDisplayVal = 'OUT';
-        } else if (bin.empty) {
-          closeDisplayVal = '--';
+        } else if (isPureEmpty) {
+          closeDisplayVal = 'EMPTY';
         } else if (bin.close !== null) {
           closeDisplayVal = padTicket3(bin.close);
         }
 
-        const openDisplayVal = (bin.empty && bin.open === 0 && !bin.soldOut) ? '--' : padTicket3(bin.open);
+        const openDisplayVal = (isPureEmpty && bin.open === 0) ? '--' : padTicket3(bin.open);
+
+        // Header bar tint
+        let cardHeaderClasses = headerTint;
+        if (isCloseAboveOpen) {
+          cardHeaderClasses = 'bg-amber-200/80 border-amber-300';
+        } else if (isPureEmpty) {
+          cardHeaderClasses = 'bg-red-100/80 border-red-300';
+        } else if (isSelected) {
+          cardHeaderClasses = 'bg-blue-100/70 border-blue-300';
+        }
+
+        // Close box styling
+        let closeBoxClasses = 'bg-slate-50 border-slate-200';
+        let closeLabelClasses = 'text-slate-400';
+        let closeTextClasses = 'text-slate-900 font-black text-sm';
+        if (isCloseAboveOpen) {
+          closeBoxClasses = 'bg-amber-100 border-amber-500';
+          closeLabelClasses = 'text-amber-900';
+          closeTextClasses = 'text-amber-950 font-black text-sm';
+        } else if (isPureEmpty) {
+          closeBoxClasses = 'bg-red-100/70 border-red-400';
+          closeLabelClasses = 'text-red-800';
+          closeTextClasses = 'text-red-900 font-black text-xs tracking-wide';
+        } else if (bin.scanned) {
+          closeBoxClasses = 'bg-emerald-50 border-emerald-400';
+          closeLabelClasses = 'text-emerald-700';
+          closeTextClasses = 'text-emerald-800 font-black text-sm';
+        }
 
         card.innerHTML = `
-          <div class="flex items-center justify-between px-2.5 py-1.5 border-b ${isSelected ? 'bg-blue-100/70 border-blue-300' : headerTint}">
+          <div class="flex items-center justify-between px-2.5 py-1.5 border-b ${cardHeaderClasses}">
             <div class="flex items-center gap-1.5">
-              <span class="font-black text-slate-900 text-sm">#${bin.slot}</span>
-              ${bin.soldOut ? '<span class="text-[9px] bg-amber-400 text-slate-950 px-1.5 py-0.5 rounded font-black uppercase">Out</span>' : (bin.empty ? '<span class="text-[9px] bg-slate-500 text-white px-1.5 py-0.5 rounded font-bold uppercase">Empty</span>' : '')}
+              <span class="font-black ${isPureEmpty ? 'text-red-950' : 'text-slate-900'} text-sm">#${bin.slot}</span>
+              ${isCloseAboveOpen ? '<span class="text-[9px] bg-amber-500 text-slate-950 px-1.5 py-0.5 rounded font-black uppercase" title="Close # is higher than Open # — tap + NEW PACK if reloaded">CHECK #</span>' : ''}
+              ${bin.soldOut ? '<span class="text-[9px] bg-amber-400 text-slate-950 px-1.5 py-0.5 rounded font-black uppercase">Out</span>' : (isPureEmpty ? '<span class="text-[9px] bg-red-800 text-white px-1.5 py-0.5 rounded font-black uppercase tracking-wider">EMPTY</span>' : '')}
               ${Number(bin.priorPackSold || 0) > 0 ? `<span class="text-[9px] bg-purple-600 text-white px-1.5 py-0.5 rounded font-bold">+${bin.priorPackSold}</span>` : ''}
             </div>
             <select onchange="updateBinPrice(${idx}, Number(this.value))" 
@@ -1073,18 +1134,18 @@
 
           <div class="p-2">
             <div class="grid grid-cols-2 gap-1.5 text-xs font-mono">
-              <div data-editopen="1" onclick="openEditOpenModalForSlot(${bin.slot})" class="bg-slate-50 hover:bg-blue-50 p-1.5 rounded-xl border border-slate-200 text-center" title="Tap to edit Open # on App Keypad">
+              <div data-editopen="1" onclick="openEditOpenModalForSlot(${bin.slot})" class="bg-slate-50 hover:bg-blue-50 p-1.5 rounded-xl border ${isPureEmpty ? 'border-red-300' : (isCloseAboveOpen ? 'border-amber-400' : 'border-slate-200')} text-center" title="Tap to edit Open # on App Keypad">
                 <span data-editopen="1" class="text-[9px] text-slate-400 font-extrabold block uppercase">Open ✎</span>
                 <span data-editopen="1" class="block font-black text-slate-800 text-sm">${openDisplayVal}</span>
               </div>
-              <div class="p-1.5 rounded-xl border ${bin.scanned ? 'bg-emerald-50 border-emerald-400' : 'bg-slate-50 border-slate-200'} text-center">
-                <span class="text-[9px] ${bin.scanned ? 'text-emerald-700' : 'text-slate-400'} font-extrabold block uppercase">Close</span>
-                <span class="block font-black text-sm ${bin.scanned ? 'text-emerald-800' : 'text-slate-900'}">${closeDisplayVal}</span>
+              <div class="p-1.5 rounded-xl border ${closeBoxClasses} text-center flex flex-col justify-center">
+                <span class="text-[9px] ${closeLabelClasses} font-extrabold block uppercase">Close</span>
+                <span class="block ${closeTextClasses}">${closeDisplayVal}</span>
               </div>
             </div>
 
-            <div class="mt-1.5 pt-1 border-t border-slate-100 flex items-center justify-between text-xs">
-              <span class="text-slate-500 font-bold text-[11px]">${sold} sold</span>
+            <div class="mt-1.5 pt-1 border-t ${isPureEmpty ? 'border-red-200' : (isCloseAboveOpen ? 'border-amber-200' : 'border-slate-100')} flex items-center justify-between text-xs">
+              <span class="${isPureEmpty ? 'text-red-800 font-extrabold' : (isCloseAboveOpen ? 'text-amber-900 font-extrabold' : 'text-slate-500 font-bold')} text-[11px]">${isPureEmpty ? 'Empty slot' : (isCloseAboveOpen ? 'Close > Open!' : `${sold} sold`)}</span>
               <span class="font-black ${binAmount > 0 ? 'text-emerald-600' : 'text-slate-400'}">$${binAmount.toFixed(2)}</span>
             </div>
           </div>
@@ -1200,11 +1261,15 @@
           const y = startY + rowH * (rowIdx + 1);
           const sold = calculateBinSold(bin);
           const amount = sold * bin.price;
+          const isPureEmpty = (bin.empty && !bin.soldOut);
           subTickets += sold;
           subAmount += amount;
 
           if (sold > 0) {
             doc.setFillColor(236, 253, 245);
+            doc.rect(startX, y, 238, rowH, 'F');
+          } else if (isPureEmpty) {
+            doc.setFillColor(254, 242, 242);
             doc.rect(startX, y, 238, rowH, 'F');
           } else if (rowIdx % 2 === 1) {
             doc.setFillColor(248, 250, 252);
@@ -1219,13 +1284,13 @@
             cellX += colWidths[c];
           }
 
-          const startStr = (bin.empty && bin.open === 0 && !bin.soldOut && Number(bin.priorPackSold || 0) === 0)
+          const startStr = (isPureEmpty && bin.open === 0 && Number(bin.priorPackSold || 0) === 0)
             ? '-'
             : padTicket3(bin.open);
 
           let endStr = '-';
           if (bin.soldOut) endStr = 'OUT';
-          else if (bin.empty && Number(bin.priorPackSold || 0) === 0) endStr = '-';
+          else if (isPureEmpty && Number(bin.priorPackSold || 0) === 0) endStr = 'EMPTY';
           else if (bin.close !== null) endStr = padTicket3(bin.close);
 
           const diffStr = sold > 0 ? String(sold) : '-';
@@ -1233,12 +1298,17 @@
 
           const vals = [String(bin.slot), `$${bin.price}`, startStr, endStr, diffStr, totStr];
           doc.setFontSize(8.2);
-          doc.setTextColor(15, 23, 42);
 
           let txtX = startX;
           vals.forEach((v, cIdx) => {
-            if (cIdx === 0) doc.setFont("helvetica", "bold");
-            else doc.setFont("helvetica", sold > 0 ? "bold" : "normal");
+            if (cIdx === 3 && endStr === 'EMPTY') {
+              doc.setFont("helvetica", "bold");
+              doc.setTextColor(153, 27, 27);
+            } else {
+              doc.setTextColor(15, 23, 42);
+              if (cIdx === 0) doc.setFont("helvetica", "bold");
+              else doc.setFont("helvetica", sold > 0 ? "bold" : "normal");
+            }
             doc.text(v, txtX + colWidths[cIdx] / 2, y + 13, { align: 'center' });
             txtX += colWidths[cIdx];
           });
@@ -1332,18 +1402,19 @@
       slotList.forEach(bin => {
         const sold = calculateBinSold(bin);
         const amount = sold * bin.price;
+        const isPureEmpty = (bin.empty && !bin.soldOut);
         subTickets += sold;
         subAmount += amount;
 
-        let startStr = (bin.empty && bin.open === 0 && !bin.soldOut && Number(bin.priorPackSold || 0) === 0)
+        let startStr = (isPureEmpty && bin.open === 0 && Number(bin.priorPackSold || 0) === 0)
           ? '—'
           : padTicket3(bin.open);
 
         let endStr = '—';
         if (bin.soldOut) {
           endStr = 'OUT (000)';
-        } else if (bin.empty && Number(bin.priorPackSold || 0) === 0) {
-          endStr = '—';
+        } else if (isPureEmpty && Number(bin.priorPackSold || 0) === 0) {
+          endStr = '<span style="color:#991b1b; font-weight:900;">EMPTY</span>';
         } else if (bin.close !== null) {
           endStr = padTicket3(bin.close);
         }
@@ -1444,19 +1515,36 @@
         midBadge.classList.add('hidden');
       }
 
+      const kpDisp = document.getElementById('kpDisplay');
       let existingVal = "---";
-      if (bin.soldOut) existingVal = "OUT";
-      else if (bin.empty) existingVal = "EMPTY";
-      else if (bin.close !== null) existingVal = padTicket3(bin.close);
+      if (bin.soldOut) {
+        existingVal = "OUT";
+        kpDisp.className = "text-xl font-mono font-black text-amber-600 leading-tight";
+      } else if (bin.empty) {
+        existingVal = "EMPTY";
+        kpDisp.className = "text-base font-mono font-black text-red-800 leading-tight";
+      } else if (bin.close !== null) {
+        existingVal = padTicket3(bin.close);
+        kpDisp.className = "text-xl font-mono font-black text-blue-700 leading-tight";
+      } else {
+        kpDisp.className = "text-xl font-mono font-black text-blue-700 leading-tight";
+      }
 
-      document.getElementById('kpDisplay').innerText = kpBuffer !== "" ? kpBuffer : existingVal;
+      if (kpBuffer !== "") {
+        kpDisp.className = "text-xl font-mono font-black text-blue-700 leading-tight";
+        kpDisp.innerText = kpBuffer;
+      } else {
+        kpDisp.innerText = existingVal;
+      }
     }
 
     function kpPress(digit) {
       unlockAudio();
       if (kpBuffer.length >= 3) return;
       kpBuffer += digit;
-      document.getElementById('kpDisplay').innerText = kpBuffer;
+      const kpDisp = document.getElementById('kpDisplay');
+      kpDisp.className = "text-xl font-mono font-black text-blue-700 leading-tight";
+      kpDisp.innerText = kpBuffer;
       if (navigator.vibrate) navigator.vibrate(25);
 
       if (autoAdvance3Digit && kpBuffer.length === 3) {
@@ -1844,6 +1932,9 @@
         { facingMode: "environment" },
         config,
         (decodedText) => {
+          // 3-Second Duplicate-Barcode Cooldown Lock
+          if (isDuplicateScan(decodedText)) return;
+
           const ticketNum = extractMichiganLotteryTicketNumber(decodedText);
           if (ticketNum !== null && !isNaN(ticketNum)) {
             unlockAudio();
@@ -1917,6 +2008,9 @@
         const raw = inp.value.trim();
         inp.value = '';
         if (!raw) return;
+
+        // 3-Second Duplicate-Barcode Cooldown Lock
+        if (isDuplicateScan(raw)) return;
 
         const ticketNum = extractMichiganLotteryTicketNumber(raw);
         if (ticketNum !== null && !isNaN(ticketNum)) {
@@ -2112,3 +2206,4 @@
   </script>
 </body>
 </html>
+Analyzing
