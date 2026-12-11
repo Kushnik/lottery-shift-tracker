@@ -7,8 +7,8 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- html5-qrcode for Michigan Lottery ITF-14 / Interleaved 2 of 5 & Code 128 Camera Scanning -->
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-  <!-- html2pdf.js (v0.12.1) for Direct 1-Page PDF Generation & Web Share API Sharing -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.12.1/html2pdf.bundle.min.js"></script>
+  <!-- jsPDF (pure vector/table PDF generation — 100% reliable, never blank!) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <style>
     body {
       background-color: #f8fafc;
@@ -21,14 +21,12 @@
     ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
 
     /* ============================================================
-       BALANCED FULL-PAGE 1-SHEET REPORT LAYOUT (PRINT + SHARE PDF)
-       Fills 1 full Letter Portrait page cleanly without crowding or 2nd page
+       BALANCED FULL-PAGE 1-SHEET PRINT LAYOUT
        ============================================================ */
     #printSheetContainer {
       display: none;
     }
 
-    /* Shared table styling for both Print and Share-as-PDF capture */
     .sheet-report-root {
       width: 100%;
       font-family: Arial, Helvetica, sans-serif;
@@ -82,18 +80,6 @@
       print-color-adjust: exact;
     }
 
-    /* Offscreen staging mode when generating PDF Blob via html2pdf */
-    #printSheetContainer.pdf-export-staging {
-      display: block !important;
-      position: fixed;
-      left: -10000px;
-      top: 0;
-      width: 790px; /* Exact Letter Portrait printable width at 96dpi (8.5in - margins) */
-      padding: 12px 14px;
-      background: #ffffff;
-      z-index: -1;
-    }
-
     @media print {
       @page {
         size: letter portrait;
@@ -111,7 +97,8 @@
       #rapidKeypadDrawer,
       #newPackModal,
       #scannerModal,
-      #manualEditModal {
+      #manualEditModal,
+      #pdfActionModal {
         display: none !important;
       }
       #printSheetContainer {
@@ -147,7 +134,7 @@
           </div>
         </div>
 
-        <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
+        <div class="flex items-center gap-1.5 shrink-0">
           <button onclick="openScannerModal('camera')" class="bg-blue-600 hover:bg-blue-500 active:scale-95 text-white font-bold px-2.5 sm:px-3 py-2 rounded-xl text-xs shadow-sm transition flex items-center gap-1">
             <span>📷</span>
             <span class="hidden md:inline">Scan</span>
@@ -156,13 +143,10 @@
             <span>🔫</span>
             <span class="hidden md:inline">Gun</span>
           </button>
-          <button onclick="shareShiftPdf()" id="btnHeaderSharePdf" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-2.5 sm:px-3 py-2 rounded-xl text-xs shadow-sm active:scale-95 transition flex items-center gap-1" title="Share 1-Page PDF File (WhatsApp, Email, Messages)">
-            <span>📤</span>
-            <span class="hidden sm:inline">Share PDF</span>
-          </button>
-          <button onclick="printShiftSheet()" class="bg-slate-800 hover:bg-slate-700 text-white font-bold px-2.5 sm:px-3 py-2 rounded-xl text-xs shadow-sm active:scale-95 transition flex items-center gap-1" title="Print 1-Page Sheet">
-            <span>🖨️</span>
-            <span class="hidden md:inline">Print</span>
+          <!-- Combined Share / Print PDF Button -->
+          <button onclick="openPdfActionModal()" class="bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold px-2.5 sm:px-3.5 py-2 rounded-xl text-xs shadow-sm active:scale-95 transition flex items-center gap-1.5" title="Share PDF or Print 1-Page Shift Sheet">
+            <span>📄</span>
+            <span>Share / Print</span>
           </button>
           <button onclick="toggleHelpGuide()" id="btnToggleHelp" class="bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold px-2 py-2 rounded-xl text-xs active:scale-95 transition">
             Help
@@ -221,12 +205,12 @@
           <button onclick="toggleHelpGuide()" class="text-slate-500 hover:text-slate-900 font-bold text-xs underline">Close</button>
         </div>
         <ol class="list-decimal list-inside space-y-1.5 leading-relaxed">
-          <li><strong>App Keypad Only (No Phone Keyboard Popups):</strong> Tapping any slot card selects it on the bottom <strong>App Keypad</strong> so your phone keyboard never pops up in the way. To manually adjust an <code>Open</code> number, tap the small <strong>Edit</strong> button on that slot card.</li>
+          <li><strong>App Keypad Only (No Phone Keyboard Popups):</strong> Tapping any slot card selects it on the bottom <strong>App Keypad</strong> so your phone keyboard never pops up in the way. To manually adjust an <code>Open</code> number, tap <strong>Open ✎</strong> on that slot card.</li>
           <li><strong>No Tickets Sold in a Slot?</strong> Tap the big blue <strong>NO CHANGE (0 Sold)</strong> button. It copies Open to Close and jumps to the next slot in 1 tap.</li>
           <li><strong>Tickets Sold?</strong> Type the 3-digit ticket number on the front ticket (e.g., <code>042</code>). With <strong>Auto-Next (3 Digits)</strong> ON, it saves and jumps to the next slot automatically!</li>
           <li><strong>Pack Sold Out Completely?</strong> Tap <strong>SOLD OUT (Through 000)</strong> to count down through ticket 000.</li>
           <li><strong>Loaded a New Pack Mid-Shift?</strong> Tap <strong>+ NEW PACK</strong> on the keypad, pick the new pack's starting number (<code>099</code>, <code>059</code>, <code>029</code>, <code>019</code>), and the app automatically adds the finished pack's sold tickets and sets your new Open number.</li>
-          <li><strong>Share PDF (Paperless) or Print:</strong> Tap <strong>📤 Share PDF</strong> to send the 1-page PDF directly via WhatsApp, Text, or Email without wasting paper, or tap <strong>🖨️ Print</strong> for a physical copy.</li>
+          <li><strong>Share or Print 1-Page PDF:</strong> Tap <strong>📄 Share / Print</strong> anytime (or at shift close) to choose whether to share the crisp 1-page PDF file (WhatsApp, Text, Email) or print a physical sheet.</li>
         </ol>
       </div>
       
@@ -272,12 +256,10 @@
           <p id="shiftTotalMoney" class="text-2xl sm:text-4xl font-black text-emerald-700 tracking-tight leading-tight">$0.00</p>
           <p id="shiftTotalTickets" class="text-[11px] sm:text-xs text-slate-600 font-semibold mt-0.5 truncate">0 tickets sold (62 slots)</p>
         </div>
-        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
-          <button onclick="shareShiftPdf()" id="btnCardSharePdf" class="bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold px-3 py-2.5 rounded-xl text-[11px] sm:text-xs active:scale-95 transition shadow-sm text-center leading-tight">
-            📤 Share<br><span class="text-[10px] font-bold text-indigo-100">PDF File</span>
-          </button>
-          <button onclick="printShiftSheet()" class="bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 font-extrabold px-3 py-2.5 rounded-xl text-[11px] sm:text-xs active:scale-95 transition shadow-sm text-center leading-tight">
-            🖨️ Print<br><span class="text-[10px] font-bold text-slate-500">1-Page</span>
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <!-- Combined Share / Print Action Button -->
+          <button onclick="openPdfActionModal()" class="bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold px-3.5 py-2.5 rounded-xl text-[11px] sm:text-xs active:scale-95 transition shadow-sm text-center leading-tight">
+            📄 Share / Print<br><span class="text-[10px] font-bold text-indigo-100">1-Page PDF</span>
           </button>
           <button onclick="recallPreviousShift()" id="btnRecallShift" class="hidden bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-400 font-extrabold px-3 py-2.5 rounded-xl text-[11px] sm:text-xs active:scale-95 transition shadow-sm text-center leading-tight">
             Recall<br><span class="text-[10px] font-bold">Last Shift</span>
@@ -304,7 +286,7 @@
   </div>
 
   <!-- ============================================================
-       BALANCED 1-PAGE PORTRAIT REPORT (PRINT + SHARE PDF SOURCE)
+       BALANCED 1-PAGE PORTRAIT REPORT (NATIVE BROWSER PRINT SOURCE)
        Slots 1-31 on Left Table | Slots 32-62 on Right Table
        ============================================================ -->
   <div id="printSheetContainer" class="sheet-report-root">
@@ -448,6 +430,47 @@
   </div>
 
   <!-- ======================================================== -->
+  <!-- MODAL 0: COMBINED SHARE PDF OR PRINT 1-PAGE SHEET        -->
+  <!-- ======================================================== -->
+  <div id="pdfActionModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white border border-slate-200 rounded-3xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <span class="text-[10px] font-black uppercase tracking-wider bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded-md">1-Page Shift Report</span>
+          <h3 class="text-lg font-black text-slate-900 mt-1">Share or Print PDF</h3>
+        </div>
+        <button onclick="closePdfActionModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-black text-sm">✕</button>
+      </div>
+
+      <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 text-xs space-y-1">
+        <div class="flex justify-between"><span class="text-slate-500 font-semibold">Cashier:</span> <strong id="pdfModalCashier" class="text-slate-900">--</strong></div>
+        <div class="flex justify-between"><span class="text-slate-500 font-semibold">Date &amp; Shift:</span> <strong id="pdfModalDateShift" class="text-slate-900">--</strong></div>
+        <div class="flex justify-between pt-1 border-t border-slate-200"><span class="text-slate-600 font-bold">Total Sales:</span> <strong id="pdfModalTotal" class="text-emerald-700 text-sm font-black">$0.00</strong></div>
+      </div>
+
+      <div class="space-y-2.5">
+        <button onclick="executeShareVectorPdf()" class="w-full bg-indigo-600 hover:bg-indigo-500 active:scale-[0.99] text-white font-black py-3.5 px-4 rounded-2xl text-sm shadow-sm flex items-center justify-center gap-2 transition">
+          <span class="text-lg">📤</span>
+          <div class="text-left leading-tight">
+            <div>Share 1-Page PDF File</div>
+            <div class="text-[10px] font-semibold text-indigo-100">Send via WhatsApp, Text, Email or Save (Paperless)</div>
+          </div>
+        </button>
+
+        <button onclick="executePrintSheet()" class="w-full bg-slate-800 hover:bg-slate-700 active:scale-[0.99] text-white font-black py-3.5 px-4 rounded-2xl text-sm shadow-sm flex items-center justify-center gap-2 transition">
+          <span class="text-lg">🖨️</span>
+          <div class="text-left leading-tight">
+            <div>Print 1-Page Sheet</div>
+            <div class="text-[10px] font-semibold text-slate-300">Send to Back-Office Printer</div>
+          </div>
+        </button>
+      </div>
+
+      <button onclick="closePdfActionModal()" class="w-full py-2 text-xs font-bold text-slate-500 hover:text-slate-800">Cancel</button>
+    </div>
+  </div>
+
+  <!-- ======================================================== -->
   <!-- MODAL 1: + NEW PACK MID-SHIFT HELPER (APP KEYPAD ONLY)   -->
   <!-- ======================================================== -->
   <div id="newPackModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
@@ -482,7 +505,6 @@
           </button>
         </div>
 
-        <!-- Custom On-Screen Display Boxes (No Native Phone Keyboard!) -->
         <div class="grid grid-cols-2 gap-2.5 mb-2.5">
           <div onclick="setModalTargetField('npStart')" id="boxNpStart" class="bg-purple-50 border-2 border-purple-500 rounded-xl p-2 text-center cursor-pointer">
             <span class="text-[10px] font-extrabold text-purple-800 uppercase block">New Pack Start #</span>
@@ -494,7 +516,6 @@
           </div>
         </div>
 
-        <!-- Embedded Modal App Keypad -->
         <div class="grid grid-cols-4 gap-1.5 font-mono">
           <button type="button" onclick="modalKpPress('1')" class="bg-slate-100 active:bg-slate-200 font-black text-lg py-2 rounded-xl border border-slate-300">1</button>
           <button type="button" onclick="modalKpPress('2')" class="bg-slate-100 active:bg-slate-200 font-black text-lg py-2 rounded-xl border border-slate-300">2</button>
@@ -633,7 +654,6 @@
     let isCameraRunning = false;
     let gunModeActive = false;
 
-    // Modal App-Keypad states (prevents native phone keyboard from popping up)
     let npTargetField = 'npStart';
     let npStartBuffer = '099';
     let npCloseBuffer = '';
@@ -848,7 +868,6 @@
       renderBins();
     }
 
-    // Render 62 Slot Cards WITHOUT text/number <input> fields so mobile keyboard NEVER pops up!
     function renderBins() {
       const grid = document.getElementById('binsGrid');
       if (!grid) return;
@@ -939,9 +958,246 @@
     }
 
     // ========================================================
-    // BALANCED 1-PAGE REPORT POPULATION + SHARE PDF & PRINT
+    // COMBINED SHARE PDF OR PRINT MODAL + VECTOR jsPDF ENGINE
     // ========================================================
-    function buildPrintTableRows(slotList) {
+    function getReportSummaryData() {
+      const cashier = document.getElementById('employeeSelect').value || '—';
+      const rawDate = document.getElementById('shiftDate').value;
+      const day = document.getElementById('dayLabel').innerText;
+
+      let formattedDate = rawDate;
+      if (rawDate && rawDate.includes('-')) {
+        const [y, m, d] = rawDate.split('-');
+        formattedDate = `${m}-${d}-${y} (${day})`;
+      }
+
+      const shiftSelect = document.getElementById('shiftSelect');
+      const shiftLabel = shiftSelect.options[shiftSelect.selectedIndex]?.text || `Shift ${currentShift}`;
+
+      let grandTickets = 0;
+      let grandTotal = 0;
+      bins.forEach(b => {
+        const s = calculateBinSold(b);
+        grandTickets += s;
+        grandTotal += s * b.price;
+      });
+
+      return {
+        cashier,
+        rawDate,
+        formattedDate,
+        shiftNum: currentShift,
+        shiftLabel,
+        grandTickets,
+        grandTotal
+      };
+    }
+
+    function openPdfActionModal() {
+      const info = getReportSummaryData();
+      document.getElementById('pdfModalCashier').innerText = info.cashier;
+      document.getElementById('pdfModalDateShift').innerText = `${info.formattedDate} • Shift ${info.shiftNum}`;
+      document.getElementById('pdfModalTotal').innerText = `$${info.grandTotal.toFixed(2)} (${info.grandTickets} tix)`;
+      document.getElementById('pdfActionModal').classList.remove('hidden');
+    }
+
+    function closePdfActionModal() {
+      document.getElementById('pdfActionModal').classList.add('hidden');
+    }
+
+    // Build crisp 1-Page Vector PDF directly with jsPDF (guaranteed non-blank!)
+    function buildVectorShiftPdfBlob() {
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        throw new Error("jsPDF library not loaded");
+      }
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'letter' });
+      // Letter Portrait = 612 x 792 pt
+      const info = getReportSummaryData();
+
+      // Header Banner
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(14);
+      doc.setTextColor(15, 23, 42);
+      doc.text("ROY'S MOBIL GAS & FOOD MART", 24, 30);
+
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8.5);
+      doc.setTextColor(71, 85, 105);
+      doc.text("Instant Scratch-Off Lottery Shift Reconciliation Sheet", 24, 42);
+
+      // Right Metadata (Name, Date, Shift)
+      doc.setFontSize(8.5);
+      doc.setTextColor(15, 23, 42);
+      doc.setFont("helvetica", "bold");
+      doc.text(`Name: ${info.cashier}`, 305, 30);
+      doc.text(`Date: ${info.formattedDate}`, 305, 42);
+      doc.text(`Shift: ${info.shiftLabel}`, 465, 42);
+
+      // Divider Line
+      doc.setDrawColor(15, 23, 42);
+      doc.setLineWidth(1.5);
+      doc.line(24, 49, 588, 49);
+
+      // Helper to draw a 31-row table (Left: Slots 1-31 | Right: Slots 32-62)
+      function drawHalfTable(startX, slotSlice) {
+        const colWidths = [28, 34, 44, 48, 36, 48]; // Total = 238 pt
+        const headers = ["NUM", "VALUE", "START", "END", "DIFF", "TOTAL"];
+        const startY = 58;
+        const rowH = 19.6; // 33 rows (1 header + 31 slots + 1 subtotal) * 19.6 = 646.8 pt -> ends at y = 704.8 pt!
+
+        // Draw Table Header
+        let curX = startX;
+        doc.setFillColor(30, 41, 59);
+        doc.rect(startX, startY, 238, rowH, 'F');
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(7.5);
+        doc.setTextColor(255, 255, 255);
+
+        headers.forEach((h, i) => {
+          doc.text(h, curX + colWidths[i] / 2, startY + 13, { align: 'center' });
+          curX += colWidths[i];
+        });
+
+        let subTickets = 0;
+        let subAmount = 0;
+
+        slotSlice.forEach((bin, rowIdx) => {
+          const y = startY + rowH * (rowIdx + 1);
+          const sold = calculateBinSold(bin);
+          const amount = sold * bin.price;
+          subTickets += sold;
+          subAmount += amount;
+
+          // Row background fill
+          if (sold > 0) {
+            doc.setFillColor(236, 253, 245); // Soft green highlight for sold rows
+            doc.rect(startX, y, 238, rowH, 'F');
+          } else if (rowIdx % 2 === 1) {
+            doc.setFillColor(248, 250, 252); // Subtle zebra stripe
+            doc.rect(startX, y, 238, rowH, 'F');
+          }
+
+          // Cell grid borders
+          doc.setDrawColor(203, 213, 225);
+          doc.setLineWidth(0.5);
+          let cellX = startX;
+          for (let c = 0; c < colWidths.length; c++) {
+            doc.rect(cellX, y, colWidths[c], rowH, 'S');
+            cellX += colWidths[c];
+          }
+
+          const startStr = (bin.empty && bin.open === 0 && !bin.soldOut && Number(bin.priorPackSold || 0) === 0)
+            ? '-'
+            : padTicket3(bin.open);
+
+          let endStr = '-';
+          if (bin.soldOut) endStr = 'OUT';
+          else if (bin.empty && Number(bin.priorPackSold || 0) === 0) endStr = '-';
+          else if (bin.close !== null) endStr = padTicket3(bin.close);
+
+          const diffStr = sold > 0 ? String(sold) : '-';
+          const totStr = amount > 0 ? `$${amount.toFixed(0)}` : '-';
+
+          const vals = [String(bin.slot), `$${bin.price}`, startStr, endStr, diffStr, totStr];
+          doc.setFont("helvetica", sold > 0 ? "bold" : "normal");
+          doc.setFontSize(8.2);
+          doc.setTextColor(15, 23, 42);
+
+          let txtX = startX;
+          vals.forEach((v, cIdx) => {
+            if (cIdx === 0) doc.setFont("helvetica", "bold");
+            else doc.setFont("helvetica", sold > 0 ? "bold" : "normal");
+            doc.text(v, txtX + colWidths[cIdx] / 2, y + 13, { align: 'center' });
+            txtX += colWidths[cIdx];
+          });
+        });
+
+        // Section Subtotal Row
+        const subY = startY + rowH * (slotSlice.length + 1);
+        doc.setFillColor(226, 232, 240);
+        doc.rect(startX, subY, 238, rowH, 'F');
+        doc.setDrawColor(51, 65, 85);
+        doc.setLineWidth(0.8);
+        doc.rect(startX, subY, 154, rowH, 'S');
+        doc.rect(startX + 154, subY, 36, rowH, 'S');
+        doc.rect(startX + 190, subY, 48, rowH, 'S');
+
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(7.8);
+        doc.setTextColor(15, 23, 42);
+        doc.text("SECTION SUBTOTAL:", startX + 148, subY + 13, { align: 'right' });
+        doc.text(String(subTickets), startX + 154 + 18, subY + 13, { align: 'center' });
+        doc.text(`$${subAmount.toFixed(2)}`, startX + 190 + 24, subY + 13, { align: 'center' });
+
+        return { subTickets, subAmount, bottomY: subY + rowH };
+      }
+
+      const leftRes = drawHalfTable(24, bins.slice(0, 31));
+      const rightRes = drawHalfTable(350, bins.slice(31, 62));
+
+      // Bottom Footer Box (Sign-off & Grand Total)
+      const footerY = leftRes.bottomY + 14;
+      doc.setFillColor(241, 245, 249);
+      doc.setDrawColor(51, 65, 85);
+      doc.setLineWidth(1);
+      doc.roundedRect(24, footerY, 564, 34, 4, 4, 'FD');
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8.5);
+      doc.setTextColor(51, 65, 85);
+      doc.text("Cashier Sign: _______________________", 34, footerY + 20);
+      doc.text("Verified By: _______________________", 205, footerY + 20);
+
+      doc.setTextColor(15, 23, 42);
+      doc.text(`Total Tickets: ${info.grandTickets}`, 375, footerY + 20);
+
+      // Dark Pill for Grand Total
+      doc.setFillColor(15, 23, 42);
+      doc.roundedRect(458, footerY + 6, 122, 22, 3, 3, 'F');
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(9.5);
+      doc.text(`TOTAL: $${info.grandTotal.toFixed(2)}`, 519, footerY + 20.5, { align: 'center' });
+
+      const safeCashier = info.cashier.replace(/[^a-zA-Z0-9_-]/g, '_');
+      const fileName = `Roys_Lottery_${info.rawDate}_Shift${info.shiftNum}_${safeCashier}.pdf`;
+      const blob = doc.output('blob');
+      return { blob, fileName, info };
+    }
+
+    async function executeShareVectorPdf() {
+      closePdfActionModal();
+      try {
+        const { blob, fileName, info } = buildVectorShiftPdfBlob();
+        const pdfFile = new File([blob], fileName, { type: 'application/pdf' });
+
+        if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+          await navigator.share({
+            files: [pdfFile],
+            title: `Roy's Lottery Shift ${info.shiftNum} (${info.rawDate})`,
+            text: `Instant Lottery Shift ${info.shiftNum} report by ${info.cashier} — Total Sales: $${info.grandTotal.toFixed(2)}`
+          });
+        } else {
+          // Desktop fallback: download the PDF directly
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = fileName;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 5000);
+        }
+      } catch (err) {
+        if (err && err.name !== 'AbortError') {
+          console.error("PDF Share error:", err);
+          alert("Could not open share sheet — opening standard Print / Save PDF dialog.");
+          executePrintSheet();
+        }
+      }
+    }
+
+    function buildHtmlPrintTableRows(slotList) {
       let html = '';
       let subTickets = 0;
       let subAmount = 0;
@@ -991,117 +1247,25 @@
       return { html, subTickets, subAmount };
     }
 
-    function populateReportSheetData() {
-      const cashier = document.getElementById('employeeSelect').value || '—';
-      const rawDate = document.getElementById('shiftDate').value;
-      const day = document.getElementById('dayLabel').innerText;
+    function executePrintSheet() {
+      closePdfActionModal();
+      const info = getReportSummaryData();
+      document.getElementById('prName').innerText = info.cashier;
+      document.getElementById('prDate').innerText = info.formattedDate;
+      document.getElementById('prShift').innerText = info.shiftLabel;
 
-      let formattedDate = rawDate;
-      if (rawDate && rawDate.includes('-')) {
-        const [y, m, d] = rawDate.split('-');
-        formattedDate = `${m}-${d}-${y} (${day})`;
-      }
-
-      const shiftSelect = document.getElementById('shiftSelect');
-      const shiftLabel = shiftSelect.options[shiftSelect.selectedIndex]?.text || `Shift ${currentShift}`;
-
-      document.getElementById('prName').innerText = cashier;
-      document.getElementById('prDate').innerText = formattedDate;
-      document.getElementById('prShift').innerText = shiftLabel;
-
-      const leftBins = bins.slice(0, 31);   // Slots 1 - 31
-      const rightBins = bins.slice(31, 62); // Slots 32 - 62
-
-      const leftRes = buildPrintTableRows(leftBins);
-      const rightRes = buildPrintTableRows(rightBins);
+      const leftRes = buildHtmlPrintTableRows(bins.slice(0, 31));
+      const rightRes = buildHtmlPrintTableRows(bins.slice(31, 62));
 
       document.getElementById('printLeftBody').innerHTML = leftRes.html;
       document.getElementById('printRightBody').innerHTML = rightRes.html;
 
-      const grandTickets = leftRes.subTickets + rightRes.subTickets;
-      const grandTotal = leftRes.subAmount + rightRes.subAmount;
+      document.getElementById('prGrandTickets').innerText = leftRes.subTickets + rightRes.subTickets;
+      document.getElementById('prGrandTotal').innerText = `$${(leftRes.subAmount + rightRes.subAmount).toFixed(2)}`;
 
-      document.getElementById('prGrandTickets').innerText = grandTickets;
-      document.getElementById('prGrandTotal').innerText = `$${grandTotal.toFixed(2)}`;
-
-      return { cashier, rawDate, shiftNum: currentShift, grandTotal };
-    }
-
-    function printShiftSheet() {
-      populateReportSheetData();
       setTimeout(() => {
         window.print();
       }, 100);
-    }
-
-    // Generate 1-Page PDF File and open native Share Sheet (WhatsApp, Messages, Email, Drive) or Download
-    async function shareShiftPdf() {
-      const meta = populateReportSheetData();
-      const container = document.getElementById('printSheetContainer');
-      const headerBtn = document.getElementById('btnHeaderSharePdf');
-      const cardBtn = document.getElementById('btnCardSharePdf');
-
-      if (typeof html2pdf === 'undefined') {
-        alert("PDF generator is still loading. Opening Print/Save PDF dialog instead.");
-        window.print();
-        return;
-      }
-
-      const origHeaderHtml = headerBtn ? headerBtn.innerHTML : '';
-      const origCardHtml = cardBtn ? cardBtn.innerHTML : '';
-      if (headerBtn) headerBtn.innerHTML = '<span>⏳</span><span class="hidden sm:inline">Creating...</span>';
-      if (cardBtn) cardBtn.innerHTML = '⏳ Creating<br><span class="text-[10px]">PDF...</span>';
-
-      // Stage offscreen at exact Letter Portrait width
-      container.classList.add('pdf-export-staging');
-
-      const safeCashier = meta.cashier.replace(/[^a-zA-Z0-9_-]/g, '_');
-      const fileName = `Roys_Lottery_${meta.rawDate}_Shift${meta.shiftNum}_${safeCashier}.pdf`;
-
-      const opt = {
-        margin: [0.2, 0.22, 0.2, 0.22],
-        filename: fileName,
-        image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: { scale: 2, useCORS: true, logging: false },
-        jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' },
-        pagebreak: { mode: ['avoid-all'] }
-      };
-
-      try {
-        const pdfBlob = await html2pdf().set(opt).from(container).outputPdf('blob');
-        container.classList.remove('pdf-export-staging');
-
-        const pdfFile = new File([pdfBlob], fileName, { type: 'application/pdf' });
-
-        // Use native Web Share API if supported on Android/iOS/Desktop
-        if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
-          await navigator.share({
-            files: [pdfFile],
-            title: `Roy's Lottery Shift ${meta.shiftNum} (${meta.rawDate})`,
-            text: `Instant Lottery Shift ${meta.shiftNum} report by ${meta.cashier} — Total Sales: $${meta.grandTotal.toFixed(2)}`
-          });
-        } else {
-          // Fallback: direct download of the 1-page PDF file
-          const url = URL.createObjectURL(pdfBlob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = fileName;
-          document.body.appendChild(a);
-          a.click();
-          document.body.removeChild(a);
-          setTimeout(() => URL.revokeObjectURL(url), 5000);
-        }
-      } catch (err) {
-        container.classList.remove('pdf-export-staging');
-        if (err && err.name !== 'AbortError') {
-          console.error("Share PDF error:", err);
-          alert("Could not share directly — opening standard Print / Save PDF dialog.");
-          window.print();
-        }
-      } finally {
-        if (headerBtn) headerBtn.innerHTML = origHeaderHtml;
-        if (cardBtn) cardBtn.innerHTML = origCardHtml;
-      }
     }
 
     // ========================================================
@@ -1120,7 +1284,6 @@
     }
 
     function selectSlotForKeypad(slotNum) {
-      // Blur any active element so mobile keyboard never pops up
       if (document.activeElement && document.activeElement !== document.body) {
         document.activeElement.blur();
       }
@@ -1723,7 +1886,7 @@
       }
 
       if (confirm("Would you like to SHARE the 1-page PDF report right now (WhatsApp / Email / Messages) before rolling numbers forward?")) {
-        await shareShiftPdf();
+        await executeShareVectorPdf();
       }
 
       document.getElementById('headerSub').innerText = "Syncing to Google Sheets...";
