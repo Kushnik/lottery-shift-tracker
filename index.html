@@ -185,22 +185,50 @@
       </div>
 
       <!-- Collapsible Employee Quick-Start Guide -->
-      <div id="helpGuideBanner" class="hidden bg-white border-2 border-amber-300 rounded-2xl p-3.5 shadow-sm text-xs text-slate-700">
-        <div class="flex items-center justify-between mb-1.5">
+      <div id="helpGuideBanner" class="hidden bg-white border-2 border-amber-300 rounded-2xl p-3.5 shadow-sm text-xs text-slate-700 space-y-3">
+        <div class="flex items-center justify-between border-b border-amber-200 pb-2">
           <div class="flex items-center gap-2">
-            <span class="bg-amber-400 text-slate-950 font-black text-[10px] uppercase px-2 py-0.5 rounded">Easy Guide</span>
-            <h2 class="font-extrabold text-slate-900 text-sm">How to Count Shifts Without Mistakes</h2>
+            <span class="bg-amber-400 text-slate-950 font-black text-[10px] uppercase px-2 py-0.5 rounded">Step-by-Step Guide</span>
+            <h2 class="font-extrabold text-slate-900 text-sm">How to Count Your Shift</h2>
           </div>
-          <button onclick="toggleHelpGuide()" class="text-slate-500 hover:text-slate-900 font-bold text-xs underline">Close</button>
+          <button onclick="toggleHelpGuide()" class="text-slate-600 hover:text-slate-900 font-extrabold text-xs underline">Close ✕</button>
         </div>
-        <ol class="list-decimal list-inside space-y-1 leading-relaxed text-[11px]">
-          <li><strong>Automatic Real-Time Sync:</strong> Every change syncs automatically across all phones, tablets, and computers—no manual sync needed.</li>
-          <li><strong>No Tickets Sold in a Slot?</strong> Tap <strong>NO CHANGE (0 Sold)</strong> to copy Open to Close and jump to the next slot in 1 tap.</li>
-          <li><strong>NEXT SLOT &rarr; Button:</strong> Saves if digits are typed; if <code>CLOSE #</code> is blank (<code>---</code>), it moves to the next slot without marking it checked.</li>
-          <li><strong>Pack Sold Out?</strong> Tap <strong>SOLD OUT (Through 000)</strong> to count down through ticket 000.</li>
-          <li><strong>New Pack Loaded Mid-Shift?</strong> Tap <strong>+ NEW PACK</strong> on the keypad and pick the starting ticket # (<code>099</code>, <code>059</code>, <code>029</code>, <code>019</code>).</li>
-          <li><strong>Share or Print 1-Page PDF:</strong> Tap <strong>📄 PDF</strong> anytime to share via WhatsApp/Text/Email or print.</li>
-        </ol>
+
+        <!-- Part 1: Step-by-Step Shift Workflow -->
+        <div>
+          <p class="font-extrabold text-slate-900 text-[11px] uppercase tracking-wider mb-1">Part 1: Step-by-Step Shift Routine</p>
+          <ol class="list-decimal list-inside space-y-1.5 leading-relaxed text-[11px] text-slate-700">
+            <li><strong>Select Your Info:</strong> At the top, confirm the <strong>Date</strong>, pick your <strong>Shift</strong> (1, 2, or 3), and select your <strong>Cashier</strong> name.</li>
+            <li><strong>Start at Slot #1:</strong> Walk down the counter from <strong>Slot #1 to Slot #62</strong>. Look at the 3-digit ticket number on the front ticket in each slot (<code>000</code>–<code>299</code>).</li>
+            <li><strong>Enter Each Slot Using the Bottom Keypad:</strong>
+              <ul class="list-disc list-inside pl-4 mt-0.5 space-y-0.5 text-slate-600">
+                <li><strong>If tickets sold:</strong> Type the 3-digit ticket number on the front ticket (e.g., <code>042</code>). When <strong>Auto-Next (3-Digit ON)</strong> is green, it saves automatically and jumps to the next slot.</li>
+                <li><strong>If NO tickets sold (Open = Close):</strong> Do not type digits—just tap the blue <strong>NO CHANGE (0 Sold &rarr;)</strong> button.</li>
+              </ul>
+            </li>
+            <li><strong>Check Progress Before Finishing:</strong> Tap the <strong>Pending</strong> filter tab to make sure no active slots were missed (<code>62 / 62</code> checked).</li>
+            <li><strong>Finish &amp; Share Your Shift:</strong> Tap the green <strong>Save &amp; Roll Shift</strong> button. When prompted, share the <strong>1-Page PDF</strong> (WhatsApp/Text/Email) or print it, and the app automatically rolls your closing numbers forward as the next shift's opening numbers.</li>
+          </ol>
+        </div>
+
+        <!-- Part 2: What Every Button Does -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-1.5">
+          <p class="font-extrabold text-slate-900 text-[11px] uppercase tracking-wider">Part 2: What Each Button Does</p>
+          <ul class="space-y-1 text-[11px] leading-snug">
+            <li><span class="inline-block bg-blue-600 text-white font-bold px-1.5 py-0.5 rounded text-[10px]">NO CHANGE (0 Sold &rarr;)</span> Copies <strong>Open #</strong> to <strong>Close #</strong> (0 sold), marks the slot checked, and jumps to the next slot in 1 tap.</li>
+            <li><span class="inline-block bg-purple-600 text-white font-bold px-1.5 py-0.5 rounded text-[10px]">+ NEW PACK (Mid-Shift)</span> Use when a pack runs out and you load a new pack during your shift. Pick the new pack's top ticket # (<code>099</code>, <code>059</code>, <code>029</code>, or <code>019</code>) and the app adds the old pack's sold tickets automatically.</li>
+            <li><span class="inline-block bg-amber-500 text-slate-950 font-bold px-1.5 py-0.5 rounded text-[10px]">SOLD OUT (Through 000)</span> Use when a pack sells completely down through ticket <code>000</code> and the slot is now empty.</li>
+            <li><span class="inline-block bg-slate-200 text-slate-800 font-bold px-1.5 py-0.5 rounded text-[10px]">EMPTY SLOT</span> Marks a slot that started empty and is still empty (0 sold).</li>
+            <li><span class="inline-block bg-emerald-600 text-white font-bold px-1.5 py-0.5 rounded text-[10px]">NEXT SLOT &rarr;</span> Saves a 1- or 2-digit number if typed; if <code>CLOSE #</code> is blank (<code>---</code>), skips to the next slot <em>without</em> marking it checked.</li>
+            <li><span class="inline-block bg-white border border-slate-300 text-slate-800 font-bold px-1.5 py-0.5 rounded text-[10px]">&larr; / &rarr;</span> Moves backward or forward between slots without changing any numbers.</li>
+            <li><span class="inline-block bg-emerald-50 border border-emerald-400 text-emerald-800 font-bold px-1.5 py-0.5 rounded text-[10px]">Auto-Next 3-Digit ON</span> Automatically saves and advances the moment you tap the 3rd digit. Tap it to switch to Manual if needed.</li>
+            <li><span class="inline-block bg-blue-100 text-blue-800 font-bold px-1.5 py-0.5 rounded text-[10px]">Edit (next to Open)</span> Lets you fix a slot's starting <strong>Open #</strong> using the app keypad.</li>
+            <li><span class="inline-block bg-rose-100 text-rose-700 font-bold px-1.5 py-0.5 rounded text-[10px]">DEL / CLR</span> <strong>DEL</strong> erases the last digit typed; <strong>CLR</strong> resets the active slot's Close entry.</li>
+            <li><span class="inline-block bg-blue-600 text-white font-bold px-1.5 py-0.5 rounded text-[10px]">📷 Scan</span> Opens the Michigan Lottery barcode scanner (Phone Camera or USB/Bluetooth handheld scanner).</li>
+            <li><span class="inline-block bg-indigo-600 text-white font-bold px-1.5 py-0.5 rounded text-[10px]">📄 PDF</span> Opens the 1-page shift report so you can <strong>Share PDF</strong> (WhatsApp/Text/Email) or <strong>Print</strong>.</li>
+            <li><span class="inline-block bg-amber-100 border border-amber-400 text-amber-950 font-bold px-1.5 py-0.5 rounded text-[10px]">Recall</span> Appears after closing a shift—lets you reopen the just-closed shift if a customer buys a ticket right after you closed it.</li>
+          </ul>
+        </div>
       </div>
       
       <!-- 2. Compact Shift Meta Card (Slots Checked moved inline into Progress label!) -->
