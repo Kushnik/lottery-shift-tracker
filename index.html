@@ -19,7 +19,8 @@
     ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
 
     /* ============================================================
-       ONE-PAGE LANDSCAPE PRINT SHEET STYLES (MATCHING PAPER SHEET)
+       STRICT 1-PAGE PORTRAIT PRINT SHEET STYLES
+       Fits all 62 slots + subtotals + sign-off on 1 Letter Portrait page
        ============================================================ */
     #printSheetContainer {
       display: none;
@@ -27,14 +28,16 @@
 
     @media print {
       @page {
-        size: letter landscape;
-        margin: 0.25in 0.3in;
+        size: letter portrait;
+        margin: 0.25in 0.28in;
       }
-      body {
+      html, body {
         background: #ffffff !important;
         color: #000000 !important;
         padding: 0 !important;
         margin: 0 !important;
+        min-height: 0 !important;
+        height: auto !important;
       }
       #appScreenWrapper,
       #rapidKeypadDrawer,
@@ -47,26 +50,29 @@
         width: 100%;
         font-family: Arial, Helvetica, sans-serif;
         color: #0f172a;
+        page-break-inside: avoid;
+        break-inside: avoid;
       }
       .print-table {
         width: 100%;
         border-collapse: collapse;
-        font-size: 9.2pt;
+        font-size: 8.5pt;
+        line-height: 1.15;
       }
       .print-table th {
         background-color: #1e293b !important;
         color: #ffffff !important;
         font-weight: 800;
         text-transform: uppercase;
-        font-size: 8pt;
-        letter-spacing: 0.4px;
-        padding: 4px 5px;
+        font-size: 7.5pt;
+        letter-spacing: 0.3px;
+        padding: 3.5px 4px;
         border: 1px solid #334155;
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
       }
       .print-table td {
-        padding: 2.3px 5px;
+        padding: 2.2px 4px;
         border: 1px solid #cbd5e1;
         text-align: center;
         font-variant-numeric: tabular-nums;
@@ -85,9 +91,10 @@
       .print-subtotal-row td {
         background-color: #e2e8f0 !important;
         font-weight: 900;
-        font-size: 9.5pt;
-        border-top: 2px solid #334155;
-        border-bottom: 2px solid #334155;
+        font-size: 8.5pt;
+        padding: 3.5px 4px;
+        border-top: 1.5px solid #334155;
+        border-bottom: 1.5px solid #334155;
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
       }
@@ -192,7 +199,7 @@
           <li><strong>Tickets Sold?</strong> Type the 3-digit ticket number on the front ticket (e.g., <code>042</code>). With <strong>Auto-Next (3 Digits)</strong> ON, it saves and jumps to the next slot automatically!</li>
           <li><strong>Pack Sold Out Completely?</strong> Tap <strong>SOLD OUT (Through 000)</strong> to count down through ticket 000.</li>
           <li><strong>Loaded a New Pack Mid-Shift?</strong> Tap <strong>+ NEW PACK</strong> on the keypad, pick the new pack's starting number (e.g., <code>099</code>, <code>059</code>, <code>029</code>, <code>019</code>), and the app automatically adds the finished pack's sold tickets and sets your new Open number.</li>
-          <li><strong>Print 1-Page Shift Sheet:</strong> Tap <strong>Print / PDF</strong> anytime (or when saving your shift) to print a clean 1-page landscape report with Slots 1–31 on the left, Slots 32–62 on the right, subtotals, and Grand Total.</li>
+          <li><strong>Print 1-Page Shift Sheet:</strong> Tap <strong>Print / PDF</strong> anytime (or when saving your shift) to print a clean 1-page report with Slots 1–31 on the left, Slots 32–62 on the right, subtotals, and Grand Total.</li>
         </ol>
       </div>
       
@@ -267,25 +274,25 @@
   </div>
 
   <!-- ============================================================
-       ONE-PAGE PRINT / PDF REPORT LAYOUT (MATCHING PAPER FORM)
+       ONE-PAGE PORTRAIT PRINT / PDF REPORT LAYOUT
        Slots 1-31 on Left Table | Slots 32-62 on Right Table
        ============================================================ -->
   <div id="printSheetContainer">
     <!-- Top Header Bar -->
-    <div style="display:flex; justify-content:space-between; align-items:flex-end; border-bottom:2px solid #0f172a; padding-bottom:6px; margin-bottom:8px;">
+    <div style="display:flex; justify-content:space-between; align-items:flex-end; border-bottom:2px solid #0f172a; padding-bottom:4px; margin-bottom:6px;">
       <div>
-        <div style="font-size:15pt; font-weight:900; letter-spacing:-0.3px; color:#0f172a;">ROY'S MOBIL GAS &amp; FOOD MART</div>
-        <div style="font-size:9pt; font-weight:700; color:#475569;">Instant Scratch-Off Lottery Shift Reconciliation Sheet</div>
+        <div style="font-size:13pt; font-weight:900; letter-spacing:-0.3px; color:#0f172a;">ROY'S MOBIL GAS &amp; FOOD MART</div>
+        <div style="font-size:8pt; font-weight:700; color:#475569;">Instant Scratch-Off Lottery Shift Reconciliation Sheet</div>
       </div>
-      <div style="display:flex; gap:18px; font-size:10.5pt; align-items:center;">
-        <div><span style="color:#64748b; font-weight:700; font-size:8.5pt; text-transform:uppercase;">Name:</span> <strong id="prName" style="border-bottom:1px solid #334155; padding:0 8px;">--</strong></div>
-        <div><span style="color:#64748b; font-weight:700; font-size:8.5pt; text-transform:uppercase;">Date:</span> <strong id="prDate" style="border-bottom:1px solid #334155; padding:0 8px;">--</strong></div>
-        <div><span style="color:#64748b; font-weight:700; font-size:8.5pt; text-transform:uppercase;">Shift:</span> <strong id="prShift" style="border-bottom:1px solid #334155; padding:0 8px;">--</strong></div>
+      <div style="display:flex; gap:12px; font-size:9pt; align-items:center;">
+        <div><span style="color:#64748b; font-weight:700; font-size:7.5pt; text-transform:uppercase;">Name:</span> <strong id="prName" style="border-bottom:1px solid #334155; padding:0 5px;">--</strong></div>
+        <div><span style="color:#64748b; font-weight:700; font-size:7.5pt; text-transform:uppercase;">Date:</span> <strong id="prDate" style="border-bottom:1px solid #334155; padding:0 5px;">--</strong></div>
+        <div><span style="color:#64748b; font-weight:700; font-size:7.5pt; text-transform:uppercase;">Shift:</span> <strong id="prShift" style="border-bottom:1px solid #334155; padding:0 5px;">--</strong></div>
       </div>
     </div>
 
     <!-- Side-by-Side 2-Column 62-Slot Grid (1-31 Left, 32-62 Right) -->
-    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:14px;">
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
       <!-- Left Table: Slots 1 to 31 -->
       <div>
         <table class="print-table">
@@ -322,14 +329,14 @@
     </div>
 
     <!-- Bottom Grand Total & Sign-Off Footer -->
-    <div style="margin-top:8px; display:flex; justify-content:space-between; align-items:center; background:#f1f5f9; border:1.5px solid #334155; border-radius:6px; padding:6px 12px; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
-      <div style="font-size:9pt; color:#334155;">
-        <strong>Cashier Signature:</strong> ___________________________ &nbsp;&nbsp;&nbsp;
-        <strong>Verified By:</strong> ___________________________
+    <div style="margin-top:6px; display:flex; justify-content:space-between; align-items:center; background:#f1f5f9; border:1.5px solid #334155; border-radius:5px; padding:5px 10px; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
+      <div style="font-size:8pt; color:#334155;">
+        <strong>Cashier Sign:</strong> _____________________ &nbsp;&nbsp;
+        <strong>Verified By:</strong> _____________________
       </div>
-      <div style="display:flex; gap:20px; align-items:center; font-size:10.5pt;">
-        <span>Total Tickets Sold: <strong id="prGrandTickets" style="font-size:11.5pt;">0</strong></span>
-        <span style="background:#0f172a; color:#ffffff; padding:4px 12px; border-radius:4px; font-weight:900; font-size:12pt; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
+      <div style="display:flex; gap:14px; align-items:center; font-size:9pt;">
+        <span>Total Tickets: <strong id="prGrandTickets" style="font-size:10pt;">0</strong></span>
+        <span style="background:#0f172a; color:#ffffff; padding:3px 10px; border-radius:4px; font-weight:900; font-size:10.5pt; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
           GRAND TOTAL: <span id="prGrandTotal">$0.00</span>
         </span>
       </div>
@@ -897,7 +904,6 @@
       const rawDate = document.getElementById('shiftDate').value;
       const day = document.getElementById('dayLabel').innerText;
 
-      // Format YYYY-MM-DD as MM-DD-YYYY for readable print header
       let formattedDate = rawDate;
       if (rawDate && rawDate.includes('-')) {
         const [y, m, d] = rawDate.split('-');
@@ -926,7 +932,6 @@
       document.getElementById('prGrandTickets').innerText = grandTickets;
       document.getElementById('prGrandTotal').innerText = `$${grandTotal.toFixed(2)}`;
 
-      // Trigger browser print / Save as PDF dialog
       setTimeout(() => {
         window.print();
       }, 100);
@@ -1486,7 +1491,6 @@
         return;
       }
 
-      // Ask if cashier wants to print the 1-page PDF sheet before rolling numbers forward
       if (confirm("Would you like to print or save the 1-page PDF Shift Sheet right now before rolling numbers to the next shift?")) {
         printShiftSheet();
       }
