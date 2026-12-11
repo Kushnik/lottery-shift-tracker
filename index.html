@@ -5,28 +5,53 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Roy's Instant Lottery Shift Tracker</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- html5-qrcode for Michigan Lottery ITF-14 / Interleaved 2 of 5 & Code 128 Camera Scanning -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <style>
-    body { background-color: #e2e8f0; color: #0f172a; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+    body {
+      background-color: #f8fafc;
+      color: #0f172a;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* Clean light-mode scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
   </style>
 </head>
-<body class="min-h-screen flex flex-col pb-80">
+<body class="min-h-screen flex flex-col pb-[360px]">
 
-  <!-- 1. Top Brand Header (Deep Navy Anchor) -->
-  <header class="sticky top-0 z-30 bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white border-b border-blue-900 px-4 py-3 shadow-md">
+  <!-- 1. Clean Light Top Header -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 px-4 py-3 shadow-sm">
     <div class="max-w-5xl mx-auto flex items-center justify-between gap-2">
-      <div>
-        <h1 class="text-base font-extrabold text-white tracking-tight flex items-center gap-2">
-          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
-          Roy's Instant Lottery
-        </h1>
-        <p id="headerSub" class="text-[11px] text-blue-200 font-semibold">62-Slot Continuous Shift Tracker</p>
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-black text-base shadow-sm">
+          $
+        </div>
+        <div>
+          <h1 class="text-base font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
+            Roy's Instant Lottery
+          </h1>
+          <p id="headerSub" class="text-[11px] text-slate-500 font-semibold">62-Slot Shift Tracker &bull; Auto-Sync Ready</p>
+        </div>
       </div>
+
       <div class="flex items-center gap-1.5">
-        <button onclick="toggleHelpGuide()" id="btnToggleHelp" class="bg-blue-800/80 hover:bg-blue-700 text-blue-100 border border-blue-600 font-bold px-3 py-2 rounded-xl text-xs shadow-sm active:scale-95 transition">
-          How to Use
+        <button onclick="openScannerModal('camera')" class="bg-blue-600 hover:bg-blue-500 active:scale-95 text-white font-bold px-3 py-2 rounded-xl text-xs shadow-sm transition flex items-center gap-1.5">
+          <span>📷</span>
+          <span class="hidden sm:inline">Scan Ticket</span>
+          <span class="sm:hidden">Scan</span>
         </button>
-        <button onclick="toggleKeypad()" id="btnToggleKeypad" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black px-3.5 py-2 rounded-xl text-xs shadow-sm active:scale-95 transition">
-          10-Key Pad
+        <button onclick="openScannerModal('gun')" id="btnHeaderGun" class="bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-bold px-3 py-2 rounded-xl text-xs shadow-sm active:scale-95 transition flex items-center gap-1">
+          <span>🔫</span>
+          <span class="hidden sm:inline">USB/BT Gun</span>
+        </button>
+        <button onclick="toggleHelpGuide()" id="btnToggleHelp" class="bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold px-2.5 py-2 rounded-xl text-xs active:scale-95 transition">
+          Help
+        </button>
+        <button onclick="toggleKeypad()" id="btnToggleKeypad" class="bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold px-3 py-2 rounded-xl text-xs shadow-sm active:scale-95 transition">
+          Keypad
         </button>
       </div>
     </div>
@@ -35,62 +60,77 @@
   <!-- Main Workspace -->
   <main class="max-w-5xl w-full mx-auto px-3.5 mt-3 space-y-3 flex-1">
 
-    <!-- Editing Previous Shift Warning Banner (Visible only when recalling a closed shift) -->
-    <div id="editPreviousBanner" class="hidden bg-amber-400 border-2 border-amber-600 text-slate-950 rounded-2xl p-3 shadow-md flex flex-wrap items-center justify-between gap-2">
-      <div class="flex items-center gap-2">
-        <span class="bg-slate-950 text-amber-400 font-black text-[10px] uppercase tracking-wider px-2 py-1 rounded-lg">Edit Mode</span>
+    <!-- Active USB / Bluetooth Barcode Gun Listener Bar (Shown when Gun Mode is ON) -->
+    <div id="gunModeBanner" class="hidden bg-indigo-50 border-2 border-indigo-400 rounded-2xl p-3 shadow-sm flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <span class="w-3 h-3 rounded-full bg-indigo-600 animate-ping"></span>
         <div>
-          <p id="editPreviousText" class="text-xs font-black">Editing Previous Shift</p>
-          <p class="text-[11px] font-semibold text-slate-900">Update the sold ticket slot(s) below, then tap <strong>Update &amp; Roll Forward</strong>.</p>
+          <p class="text-xs font-black text-indigo-950">USB / Bluetooth Scanner Gun Ready (Slot #<span id="gunActiveSlotLabel">1</span>)</p>
+          <p class="text-[11px] text-indigo-800 font-medium">Pull trigger on the back ITF barcode of Michigan Lottery ticket — auto-extracts 3-digit ticket # &amp; advances.</p>
         </div>
       </div>
-      <button onclick="cancelRecallShift()" class="bg-white/90 hover:bg-white text-slate-900 border border-slate-400 font-extrabold px-3 py-1.5 rounded-xl text-xs shadow-sm">
+      <div class="flex items-center gap-2 w-full sm:w-auto">
+        <input type="text" id="hardwareScannerInput" autocomplete="off" inputmode="none"
+               placeholder="Scan barcode here..."
+               onkeydown="handleGunKeydown(event)"
+               class="flex-1 sm:w-52 bg-white border-2 border-indigo-400 rounded-xl px-3 py-1.5 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        <button onclick="toggleGunMode(false)" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold px-2.5 py-1.5 rounded-xl text-xs">
+          Turn Off
+        </button>
+      </div>
+    </div>
+
+    <!-- Editing Previous Shift Warning Banner -->
+    <div id="editPreviousBanner" class="hidden bg-amber-100 border-2 border-amber-500 text-amber-950 rounded-2xl p-3 shadow-sm flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <span class="bg-amber-500 text-white font-black text-[10px] uppercase tracking-wider px-2 py-1 rounded-lg">Edit Mode</span>
+        <div>
+          <p id="editPreviousText" class="text-xs font-black">Editing Previous Shift</p>
+          <p class="text-[11px] font-medium text-amber-900">Fix the sold ticket slot(s) below, then tap <strong>Update &amp; Roll Forward</strong>.</p>
+        </div>
+      </div>
+      <button onclick="cancelRecallShift()" class="bg-white hover:bg-slate-50 text-slate-900 border border-amber-400 font-extrabold px-3 py-1.5 rounded-xl text-xs shadow-sm">
         Cancel Edit
       </button>
     </div>
 
-    <!-- Collapsible Employee Quick-Start Guide (Minimized by Default) -->
-    <div id="helpGuideBanner" class="hidden bg-amber-50 border-2 border-amber-300 rounded-2xl p-3.5 shadow-sm text-xs text-slate-800">
+    <!-- Collapsible Employee Quick-Start Guide -->
+    <div id="helpGuideBanner" class="hidden bg-white border-2 border-amber-300 rounded-2xl p-4 shadow-sm text-xs text-slate-700">
       <div class="flex items-center justify-between mb-2">
         <div class="flex items-center gap-2">
-          <span class="bg-amber-500 text-slate-950 font-black text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-md">Employee Guide</span>
-          <h2 class="font-extrabold text-slate-900 text-sm">How to Use This Shift Tracker</h2>
+          <span class="bg-amber-400 text-slate-950 font-black text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-md">Easy Guide</span>
+          <h2 class="font-extrabold text-slate-900 text-sm">How to Count Shifts Without Mistakes</h2>
         </div>
-        <button onclick="toggleHelpGuide()" class="text-amber-800 hover:text-amber-950 font-bold text-xs underline">Hide</button>
+        <button onclick="toggleHelpGuide()" class="text-slate-500 hover:text-slate-900 font-bold text-xs underline">Close</button>
       </div>
-      <ol class="list-decimal list-inside space-y-1.5 text-slate-700 leading-relaxed">
-        <li><strong>Check Shift Info:</strong> Confirm the <strong>Date</strong>, <strong>Shift</strong> (1, 2, or 3), and your <strong>Cashier Name</strong> before starting.</li>
-        <li><strong>Read Front Ticket Numbers:</strong> Walk down the counter from <strong>Slot #1 to #62</strong>. Look at the bottom-right corner of the front ticket in each slot and type the last 2 or 3 digits on the <strong>10-Key Pad</strong>, then tap <strong>NEXT SLOT &rarr;</strong>.</li>
-        <li><strong>Empty or Sold-Out Bins:</strong>
-          <ul class="list-disc list-inside pl-4 mt-0.5 space-y-0.5 text-[11px] text-slate-600">
-            <li>If a slot was already empty and still has no tickets, tap <strong>EMPTY BIN (0 Sold / Skip)</strong>.</li>
-            <li>If a pack sold completely out down through ticket <strong>000</strong> during your shift, tap <strong>PACK SOLD OUT (Through 000)</strong>.</li>
-          </ul>
-        </li>
-        <li><strong>New Pack Added Mid-Shift:</strong> If a pack sells out and you put a new pack in that slot, first mark the old pack <strong>PACK SOLD OUT</strong> and save/roll, OR enter the starting top ticket number (e.g., <code>099</code> or <code>029</code>) into the <strong>OPEN</strong> box when loading a fresh pack into an empty slot.</li>
-        <li><strong>Finish Your Shift:</strong> Once all 62 slots are checked, tap <strong>Save Shift &amp; Roll Forward</strong>. This sends your totals to the Google Sheet and automatically moves your closing numbers into the next shift's opening numbers.</li>
-        <li><strong>Sold a Ticket After Closing Shift?</strong> Tap <strong>Recall Last Shift</strong> inside the green sales box to bring back your just-closed shift, update the new closing ticket number, and tap <strong>Update &amp; Roll Forward</strong>. It automatically updates the Google Sheet without double-counting.</li>
+      <ol class="list-decimal list-inside space-y-1.5 leading-relaxed">
+        <li><strong>Check Top Bar:</strong> Verify <strong>Date</strong>, <strong>Shift</strong> (1, 2, or 3), and your <strong>Cashier Name</strong>.</li>
+        <li><strong>No Tickets Sold in a Slot?</strong> Tap the big blue <strong>NO CHANGE (0 Sold)</strong> button. It copies Open to Close and jumps to the next slot in 1 tap.</li>
+        <li><strong>Tickets Sold?</strong> Type the 3-digit ticket number on the front ticket (e.g., <code>042</code>). With <strong>Auto-Next (3 Digits)</strong> ON, it saves and jumps to the next slot automatically!</li>
+        <li><strong>Pack Sold Out Completely?</strong> Tap <strong>PACK SOLD OUT (000)</strong> to count down through ticket 000.</li>
+        <li><strong>Loaded a New Pack Mid-Shift?</strong> Tap <strong>+ NEW PACK</strong> on the keypad, pick the new pack's starting number (e.g., <code>099</code>, <code>059</code>, <code>029</code>, <code>019</code>), and the app automatically adds the finished pack's sold tickets and sets your new Open number.</li>
+        <li><strong>Scanner Options:</strong> Use <strong>Scan Ticket</strong> (phone camera) or <strong>USB/BT Gun</strong> (handheld scanner) to scan the long barcode on the back of Michigan Lottery tickets—it automatically pulls the 3-digit ticket number.</li>
       </ol>
     </div>
     
-    <!-- 2. Shift Meta Card (Soft Blue-Tinted Zone) -->
-    <div class="bg-blue-50/90 border-2 border-blue-200 rounded-2xl p-3.5 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs shadow-sm">
+    <!-- 2. Shift Meta Card (Clean Light Card) -->
+    <div class="bg-white border border-slate-200 rounded-2xl p-3.5 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs shadow-sm">
       <div>
-        <label class="block text-blue-900 text-[10px] uppercase font-extrabold tracking-wider mb-1">Date</label>
-        <input type="date" id="shiftDate" onchange="updateDateDisplay()" class="w-full bg-white border border-blue-300 text-slate-900 rounded-xl p-2 font-bold focus:ring-2 focus:ring-blue-500 focus:outline-none">
-        <span id="dayLabel" class="text-[11px] text-blue-700 font-extrabold mt-1 block"></span>
+        <label class="block text-slate-500 text-[10px] uppercase font-extrabold tracking-wider mb-1">Date</label>
+        <input type="date" id="shiftDate" onchange="updateDateDisplay()" class="w-full bg-slate-50 border border-slate-300 text-slate-900 rounded-xl p-2 font-bold focus:ring-2 focus:ring-blue-500 focus:bg-white focus:outline-none">
+        <span id="dayLabel" class="text-[11px] text-blue-600 font-bold mt-1 block"></span>
       </div>
       <div>
-        <label class="block text-blue-900 text-[10px] uppercase font-extrabold tracking-wider mb-1">Shift</label>
-        <select id="shiftSelect" onchange="changeShift(this.value)" class="w-full bg-white border border-blue-300 text-slate-900 rounded-xl p-2 font-bold focus:ring-2 focus:ring-blue-500 focus:outline-none">
+        <label class="block text-slate-500 text-[10px] uppercase font-extrabold tracking-wider mb-1">Shift</label>
+        <select id="shiftSelect" onchange="changeShift(this.value)" class="w-full bg-slate-50 border border-slate-300 text-slate-900 rounded-xl p-2 font-bold focus:ring-2 focus:ring-blue-500 focus:bg-white focus:outline-none">
           <option value="1">Shift 1 (Day / Open)</option>
           <option value="2">Shift 2 (Mid / Close)</option>
           <option value="3">Shift 3 (Night)</option>
         </select>
       </div>
       <div>
-        <label class="block text-blue-900 text-[10px] uppercase font-extrabold tracking-wider mb-1">Cashier</label>
-        <select id="employeeSelect" onchange="saveCurrentEmployee()" class="w-full bg-white border border-blue-300 text-slate-900 rounded-xl p-2 font-bold focus:ring-2 focus:ring-blue-500 focus:outline-none">
+        <label class="block text-slate-500 text-[10px] uppercase font-extrabold tracking-wider mb-1">Cashier</label>
+        <select id="employeeSelect" onchange="saveCurrentEmployee()" class="w-full bg-slate-50 border border-slate-300 text-slate-900 rounded-xl p-2 font-bold focus:ring-2 focus:ring-blue-500 focus:bg-white focus:outline-none">
           <option value="Lynn Shene">Lynn Shene (Manager)</option>
           <option value="Shannon">Shannon</option>
           <option value="Jeckie">Jeckie</option>
@@ -100,103 +140,223 @@
         </select>
       </div>
       <div>
-        <label class="block text-blue-900 text-[10px] uppercase font-extrabold tracking-wider mb-1">Progress</label>
-        <div class="bg-white border border-blue-300 rounded-xl p-2 text-center shadow-inner">
-          <span id="scannedCount" class="font-black text-blue-700 text-sm">0 / 62</span>
-          <span class="text-[10px] text-slate-500 block font-bold">Slots Checked</span>
+        <label class="block text-slate-500 text-[10px] uppercase font-extrabold tracking-wider mb-1">Progress</label>
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-2 text-center">
+          <span id="scannedCount" class="font-black text-emerald-600 text-sm">0 / 62</span>
+          <span class="text-[10px] text-slate-500 block font-semibold">Slots Checked</span>
         </div>
       </div>
     </div>
 
-    <!-- 3. Financial Sales Card (Bold Emerald Banner with Right-Aligned Action Buttons) -->
-    <div class="bg-gradient-to-r from-emerald-600 to-teal-700 text-white rounded-2xl p-3.5 sm:p-4 flex items-center justify-between gap-2.5 shadow-md border border-emerald-500">
+    <!-- 3. Financial Sales Summary Card (Soft Mint/Emerald Light Theme) -->
+    <div class="bg-emerald-50 border-2 border-emerald-300 text-slate-900 rounded-2xl p-3.5 sm:p-4 flex items-center justify-between gap-2.5 shadow-sm">
       <div class="min-w-0">
-        <p class="text-[9px] sm:text-[10px] text-emerald-100 font-extrabold uppercase tracking-wider">Calculated Shift Sales</p>
-        <p id="shiftTotalMoney" class="text-2xl sm:text-4xl font-black text-white tracking-tight leading-tight">$0.00</p>
-        <p id="shiftTotalTickets" class="text-[11px] sm:text-xs text-emerald-100 font-semibold mt-0.5 truncate">0 tickets sold (62 slots)</p>
+        <p class="text-[10px] text-emerald-800 font-extrabold uppercase tracking-wider">Calculated Shift Sales</p>
+        <p id="shiftTotalMoney" class="text-2xl sm:text-4xl font-black text-emerald-700 tracking-tight leading-tight">$0.00</p>
+        <p id="shiftTotalTickets" class="text-[11px] sm:text-xs text-slate-600 font-semibold mt-0.5 truncate">0 tickets sold (62 slots)</p>
       </div>
-      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        <button onclick="recallPreviousShift()" id="btnRecallShift" class="hidden bg-amber-400 hover:bg-amber-300 text-slate-950 font-black px-2.5 sm:px-3.5 py-2.5 sm:py-3 rounded-xl text-[11px] sm:text-xs active:scale-95 transition shadow-md text-center leading-tight">
-          Recall<br><span class="text-[9px] sm:text-[10px] font-extrabold">Last Shift</span>
+      <div class="flex items-center gap-2 shrink-0">
+        <button onclick="recallPreviousShift()" id="btnRecallShift" class="hidden bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-400 font-extrabold px-3 py-2.5 rounded-xl text-[11px] sm:text-xs active:scale-95 transition shadow-sm text-center leading-tight">
+          Recall<br><span class="text-[10px] font-bold">Last Shift</span>
         </button>
-        <button onclick="closeAndRollShift()" id="btnSaveRoll" class="bg-white hover:bg-emerald-50 text-emerald-900 font-black px-3 sm:px-4 py-2.5 sm:py-3 rounded-xl text-[11px] sm:text-xs active:scale-95 transition shadow-md text-center leading-tight">
-          Save Shift &amp;<br><span class="text-emerald-700 font-extrabold">Roll Forward</span>
+        <button onclick="closeAndRollShift()" id="btnSaveRoll" class="bg-emerald-600 hover:bg-emerald-500 text-white font-black px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-xl text-[11px] sm:text-xs active:scale-95 transition shadow-sm text-center leading-tight">
+          Save Shift &amp;<br><span class="text-emerald-100 font-bold">Roll Forward</span>
         </button>
       </div>
     </div>
 
-    <!-- 4. Filter Bar -->
-    <div class="flex items-center justify-between pt-1">
-      <div class="flex gap-1.5 bg-slate-300/80 p-1 rounded-xl border border-slate-300">
-        <button onclick="setFilter('all')" id="btnFilterAll" class="px-3.5 py-1.5 rounded-lg text-xs font-extrabold bg-slate-900 text-white shadow-sm transition">All (62)</button>
-        <button onclick="setFilter('pending')" id="btnFilterPending" class="px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-700 hover:text-slate-950 transition">Pending</button>
-        <button onclick="setFilter('scanned')" id="btnFilterScanned" class="px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-700 hover:text-slate-950 transition">Checked</button>
+    <!-- 4. Filter Bar & Mistake-Prevention Status -->
+    <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+      <div class="flex gap-1 bg-slate-200/80 p-1 rounded-xl border border-slate-300/80">
+        <button onclick="setFilter('all')" id="btnFilterAll" class="px-3.5 py-1.5 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-sm transition">All (62)</button>
+        <button onclick="setFilter('pending')" id="btnFilterPending" class="px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">Pending</button>
+        <button onclick="setFilter('scanned')" id="btnFilterScanned" class="px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">Checked</button>
       </div>
-      <span id="lastScanBadge" class="text-[11px] font-bold text-slate-600 hidden sm:inline">Tap any slot to enter Close #</span>
+      <span id="lastScanBadge" class="text-[11px] font-semibold text-slate-500">Tap any slot card to jump directly to it</span>
     </div>
 
     <!-- 5. 62 Lottery Slot Cards -->
     <div id="binsGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 pt-1"></div>
   </main>
 
-  <!-- 6. Rapid 10-Key Auto-Advance Bottom Keypad (High-Contrast Multi-Zone Design) -->
-  <div id="rapidKeypadDrawer" class="fixed bottom-0 inset-x-0 z-40 bg-slate-300 border-t-2 border-slate-400 shadow-[0_-10px_30px_-5px_rgba(15,23,42,0.25)] transition-transform duration-200">
+  <!-- 6. Mistake-Proof Light 10-Key Bottom Keypad -->
+  <div id="rapidKeypadDrawer" class="fixed bottom-0 inset-x-0 z-40 bg-white border-t-2 border-slate-300 shadow-[0_-8px_25px_-5px_rgba(15,23,42,0.12)] transition-transform duration-200">
     <div class="max-w-lg mx-auto p-2.5 space-y-2">
       
-      <!-- Dark Navy Active Slot Status Bar -->
-      <div class="flex items-center justify-between bg-slate-900 text-white border border-slate-700 rounded-2xl px-3 py-2 shadow-md">
-        <div class="flex items-center gap-2">
-          <button onclick="moveActiveSlot(-1)" class="bg-slate-700 hover:bg-slate-600 active:bg-slate-500 text-white border border-slate-600 font-black px-3 py-2 rounded-xl text-sm shadow-sm">&larr;</button>
+      <!-- Active Slot Status Bar -->
+      <div class="flex items-center justify-between bg-slate-100 border border-slate-300 rounded-2xl px-2.5 py-2">
+        <div class="flex items-center gap-1.5">
+          <button onclick="moveActiveSlot(-1)" class="bg-white hover:bg-slate-200 active:bg-slate-300 text-slate-800 border border-slate-300 font-black px-2.5 py-2 rounded-xl text-sm shadow-sm" title="Previous Slot">&larr;</button>
           <div>
             <div class="flex items-center gap-1.5">
-              <span id="kpSlotLabel" class="text-lg font-black text-amber-400 tracking-tight">SLOT #1</span>
-              <span id="kpPriceBadge" class="text-xs font-black px-2.5 py-0.5 rounded-lg border shadow-sm">$1 Ticket</span>
+              <span id="kpSlotLabel" class="text-base sm:text-lg font-black text-slate-900 tracking-tight">SLOT #1</span>
+              <span id="kpPriceBadge" class="text-[11px] font-extrabold px-2 py-0.5 rounded-lg border">$1 Ticket</span>
             </div>
-            <span id="kpOpenLabel" class="text-xs font-mono font-bold text-slate-300 block mt-0.5">Open: --</span>
+            <div class="flex items-center gap-2 mt-0.5">
+              <span id="kpOpenLabel" class="text-xs font-mono font-bold text-slate-600">Open: 000</span>
+              <span id="kpMidPackBadge" class="hidden text-[10px] font-extrabold bg-purple-100 text-purple-800 px-1.5 py-0.5 rounded">+Pack</span>
+            </div>
           </div>
-          <button onclick="moveActiveSlot(1)" class="bg-slate-700 hover:bg-slate-600 active:bg-slate-500 text-white border border-slate-600 font-black px-3 py-2 rounded-xl text-sm shadow-sm">&rarr;</button>
+          <button onclick="moveActiveSlot(1)" class="bg-white hover:bg-slate-200 active:bg-slate-300 text-slate-800 border border-slate-300 font-black px-2.5 py-2 rounded-xl text-sm shadow-sm" title="Next Slot">&rarr;</button>
         </div>
 
-        <div class="flex items-center gap-2">
-          <div class="bg-white border-2 border-emerald-400 rounded-xl px-2.5 py-1 min-w-[88px] text-center shadow-inner">
-            <span class="text-[9px] text-slate-500 font-extrabold uppercase block leading-none">Close #</span>
-            <span id="kpDisplay" class="text-xl font-mono font-black text-emerald-700 leading-tight">--</span>
+        <div class="flex items-center gap-1.5">
+          <!-- Auto-Next 3-Digit Toggle Pill -->
+          <button onclick="toggleAutoAdvance()" id="btnAutoAdvance" class="px-2 py-1.5 rounded-xl border text-[10px] font-extrabold leading-tight text-center transition bg-emerald-50 border-emerald-400 text-emerald-800" title="Automatically jump to next slot after typing 3 digits">
+            Auto-Next<br><span id="autoAdvanceState" class="font-black">3-Digit ON</span>
+          </button>
+
+          <div class="bg-white border-2 border-blue-500 rounded-xl px-2.5 py-1 min-w-[78px] text-center shadow-inner">
+            <span class="text-[9px] text-slate-400 font-extrabold uppercase block leading-none">Close #</span>
+            <span id="kpDisplay" class="text-xl font-mono font-black text-blue-700 leading-tight">---</span>
           </div>
-          <button onclick="toggleKeypad()" class="text-slate-300 hover:text-white text-xs font-bold px-1.5 py-1">Hide</button>
         </div>
       </div>
 
-      <!-- Color-Coded Empty / Sold-Out Action Buttons -->
-      <div class="grid grid-cols-2 gap-1.5">
-        <button onclick="markBinEmptySkip()" class="bg-sky-600 hover:bg-sky-500 active:bg-sky-700 text-white border border-sky-700 font-extrabold py-2.5 rounded-xl text-[11px] shadow-sm transition">
-          EMPTY BIN (0 Sold / Skip)
+      <!-- 3 Mistake-Proof One-Tap Action Buttons -->
+      <div class="grid grid-cols-3 gap-1.5">
+        <button onclick="markBinNoChange()" class="bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white font-extrabold py-2.5 px-1 rounded-xl text-[11px] leading-tight shadow-sm transition">
+          NO CHANGE<br><span class="text-[9px] font-semibold text-blue-100">(0 Sold &rarr;)</span>
         </button>
-        <button onclick="markBinSoldOut()" class="bg-amber-400 hover:bg-amber-300 active:bg-amber-500 text-slate-950 border border-amber-500 font-black py-2.5 rounded-xl text-[11px] shadow-sm transition">
-          PACK SOLD OUT (Through 000)
+        <button onclick="openNewPackModal()" class="bg-purple-600 hover:bg-purple-500 active:bg-purple-700 text-white font-extrabold py-2.5 px-1 rounded-xl text-[11px] leading-tight shadow-sm transition">
+          + NEW PACK<br><span class="text-[9px] font-semibold text-purple-100">(Mid-Shift)</span>
+        </button>
+        <button onclick="markBinSoldOut()" class="bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-slate-950 font-black py-2.5 px-1 rounded-xl text-[11px] leading-tight shadow-sm transition">
+          SOLD OUT<br><span class="text-[9px] font-bold text-amber-950">(Through 000)</span>
         </button>
       </div>
 
-      <!-- Crisp White 10-Key Numeric Pad on Cool Slate Tray -->
+      <!-- Light Tactile 10-Key Numeric Pad -->
       <div class="grid grid-cols-4 gap-1.5 font-mono">
-        <button onclick="kpPress('1')" class="bg-white hover:bg-slate-50 active:bg-slate-200 text-slate-900 border-b-2 border-slate-400 font-black text-xl py-2.5 rounded-xl shadow-sm">1</button>
-        <button onclick="kpPress('2')" class="bg-white hover:bg-slate-50 active:bg-slate-200 text-slate-900 border-b-2 border-slate-400 font-black text-xl py-2.5 rounded-xl shadow-sm">2</button>
-        <button onclick="kpPress('3')" class="bg-white hover:bg-slate-50 active:bg-slate-200 text-slate-900 border-b-2 border-slate-400 font-black text-xl py-2.5 rounded-xl shadow-sm">3</button>
-        <button onclick="kpBackspace()" class="bg-rose-600 hover:bg-rose-500 active:bg-rose-700 text-white border-b-2 border-rose-800 font-extrabold text-sm py-2.5 rounded-xl shadow-sm">DEL</button>
+        <button onclick="kpPress('1')" class="bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-900 border border-slate-300 border-b-2 font-black text-xl py-2.5 rounded-xl shadow-sm">1</button>
+        <button onclick="kpPress('2')" class="bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-900 border border-slate-300 border-b-2 font-black text-xl py-2.5 rounded-xl shadow-sm">2</button>
+        <button onclick="kpPress('3')" class="bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-900 border border-slate-300 border-b-2 font-black text-xl py-2.5 rounded-xl shadow-sm">3</button>
+        <button onclick="kpBackspace()" class="bg-rose-50 hover:bg-rose-100 active:bg-rose-200 text-rose-700 border border-rose-300 border-b-2 font-extrabold text-xs py-2.5 rounded-xl shadow-sm">DEL</button>
 
-        <button onclick="kpPress('4')" class="bg-white hover:bg-slate-50 active:bg-slate-200 text-slate-900 border-b-2 border-slate-400 font-black text-xl py-2.5 rounded-xl shadow-sm">4</button>
-        <button onclick="kpPress('5')" class="bg-white hover:bg-slate-50 active:bg-slate-200 text-slate-900 border-b-2 border-slate-400 font-black text-xl py-2.5 rounded-xl shadow-sm">5</button>
-        <button onclick="kpPress('6')" class="bg-white hover:bg-slate-50 active:bg-slate-200 text-slate-900 border-b-2 border-slate-400 font-black text-xl py-2.5 rounded-xl shadow-sm">6</button>
-        <button onclick="kpClear()" class="bg-slate-600 hover:bg-slate-500 active:bg-slate-700 text-white border-b-2 border-slate-800 font-extrabold text-xs py-2.5 rounded-xl shadow-sm">CLEAR</button>
+        <button onclick="kpPress('4')" class="bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-900 border border-slate-300 border-b-2 font-black text-xl py-2.5 rounded-xl shadow-sm">4</button>
+        <button onclick="kpPress('5')" class="bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-900 border border-slate-300 border-b-2 font-black text-xl py-2.5 rounded-xl shadow-sm">5</button>
+        <button onclick="kpPress('6')" class="bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-900 border border-slate-300 border-b-2 font-black text-xl py-2.5 rounded-xl shadow-sm">6</button>
+        <button onclick="markBinEmptySkip()" class="bg-slate-200 hover:bg-slate-300 active:bg-slate-400 text-slate-800 border border-slate-300 border-b-2 font-extrabold text-[10px] leading-tight py-2 rounded-xl shadow-sm">EMPTY<br>SLOT</button>
 
-        <button onclick="kpPress('7')" class="bg-white hover:bg-slate-50 active:bg-slate-200 text-slate-900 border-b-2 border-slate-400 font-black text-xl py-2.5 rounded-xl shadow-sm">7</button>
-        <button onclick="kpPress('8')" class="bg-white hover:bg-slate-50 active:bg-slate-200 text-slate-900 border-b-2 border-slate-400 font-black text-xl py-2.5 rounded-xl shadow-sm">8</button>
-        <button onclick="kpPress('9')" class="bg-white hover:bg-slate-50 active:bg-slate-200 text-slate-900 border-b-2 border-slate-400 font-black text-xl py-2.5 rounded-xl shadow-sm">9</button>
-        <button onclick="kpCommitAndNext()" class="row-span-2 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white border-b-2 border-emerald-800 font-black text-base rounded-xl shadow-md flex flex-col items-center justify-center leading-tight">
+        <button onclick="kpPress('7')" class="bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-900 border border-slate-300 border-b-2 font-black text-xl py-2.5 rounded-xl shadow-sm">7</button>
+        <button onclick="kpPress('8')" class="bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-900 border border-slate-300 border-b-2 font-black text-xl py-2.5 rounded-xl shadow-sm">8</button>
+        <button onclick="kpPress('9')" class="bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-900 border border-slate-300 border-b-2 font-black text-xl py-2.5 rounded-xl shadow-sm">9</button>
+        <button onclick="kpCommitAndNext()" class="row-span-2 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white border-b-2 border-emerald-800 font-black text-sm rounded-xl shadow-sm flex flex-col items-center justify-center leading-tight">
           <span>NEXT</span>
           <span class="text-[11px] font-bold">SLOT &rarr;</span>
         </button>
 
-        <button onclick="kpPress('0')" class="col-span-3 bg-white hover:bg-slate-50 active:bg-slate-200 text-slate-900 border-b-2 border-slate-400 font-black text-xl py-2.5 rounded-xl shadow-sm">0</button>
+        <button onclick="kpClear()" class="bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-600 border border-slate-300 border-b-2 font-extrabold text-xs py-2.5 rounded-xl shadow-sm">CLR</button>
+        <button onclick="kpPress('0')" class="col-span-2 bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-900 border border-slate-300 border-b-2 font-black text-xl py-2.5 rounded-xl shadow-sm">0</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- MODAL 1: + NEW PACK MID-SHIFT HELPER                     -->
+  <!-- ======================================================== -->
+  <div id="newPackModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white border border-slate-200 rounded-3xl max-w-md w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <span class="text-[10px] font-black uppercase tracking-wider bg-purple-100 text-purple-800 px-2 py-0.5 rounded-md">Mid-Shift Reload</span>
+          <h3 class="text-lg font-black text-slate-900 mt-1">New Pack Loaded in Slot #<span id="npSlotNum">1</span></h3>
+        </div>
+        <button onclick="closeNewPackModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-black text-sm">✕</button>
+      </div>
+
+      <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 text-xs space-y-1">
+        <p class="text-slate-600">Previous pack started at Open: <strong id="npOldOpen" class="font-mono text-slate-900">099</strong></p>
+        <p id="npFinishedPackNote" class="text-emerald-700 font-bold">Old pack sold completely through 000 (+100 tickets added automatically).</p>
+      </div>
+
+      <div>
+        <label class="block text-xs font-extrabold text-slate-700 mb-1.5">1. Tap Michigan Lottery New Pack Starting # (Top Ticket):</label>
+        <div class="grid grid-cols-4 gap-2 mb-2.5">
+          <button type="button" onclick="setNewPackStart(99)" class="py-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-purple-50 hover:border-purple-400 font-mono font-black text-xs text-slate-900">
+            099<span class="block text-[9px] font-sans text-slate-500">$1 / $2</span>
+          </button>
+          <button type="button" onclick="setNewPackStart(59)" class="py-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-purple-50 hover:border-purple-400 font-mono font-black text-xs text-slate-900">
+            059<span class="block text-[9px] font-sans text-slate-500">$5 Pack</span>
+          </button>
+          <button type="button" onclick="setNewPackStart(29)" class="py-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-purple-50 hover:border-purple-400 font-mono font-black text-xs text-slate-900">
+            029<span class="block text-[9px] font-sans text-slate-500">$10 / $20</span>
+          </button>
+          <button type="button" onclick="setNewPackStart(19)" class="py-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-purple-50 hover:border-purple-400 font-mono font-black text-xs text-slate-900">
+            019<span class="block text-[9px] font-sans text-slate-500">$30 / $50</span>
+          </button>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 mb-1">Or Type New Pack Start #</label>
+            <input type="number" id="npStartInput" placeholder="e.g. 099" class="w-full bg-white border-2 border-purple-300 rounded-xl p-2.5 font-mono font-black text-base text-slate-900 focus:outline-none focus:border-purple-600" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 mb-1">Current Front Ticket # Now</label>
+            <input type="number" id="npCurrentCloseInput" placeholder="Leave blank if unsold" class="w-full bg-white border-2 border-slate-300 rounded-xl p-2.5 font-mono font-black text-base text-slate-900 focus:outline-none focus:border-blue-600" />
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button onclick="closeNewPackModal()" class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 font-bold text-xs hover:bg-slate-50">Cancel</button>
+        <button onclick="confirmNewPack()" class="px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-black text-xs shadow-sm">Save New Pack &amp; Next &rarr;</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- MODAL 2: MICHIGAN LOTTERY BARCODE SCANNER (CAMERA / GUN) -->
+  <!-- ======================================================== -->
+  <div id="scannerModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white border border-slate-200 rounded-3xl max-w-md w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <span class="text-[10px] font-black uppercase tracking-wider bg-blue-100 text-blue-800 px-2 py-0.5 rounded-md">Michigan Lottery Barcode</span>
+          <h3 class="text-lg font-black text-slate-900 mt-1">Scan Slot #<span id="scanModalSlot">1</span></h3>
+        </div>
+        <button onclick="closeScannerModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-black text-sm">✕</button>
+      </div>
+
+      <!-- Mode Switcher Tabs -->
+      <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200">
+        <button onclick="switchScannerTab('camera')" id="tabScanCamera" class="py-2 rounded-lg text-xs font-extrabold bg-white text-blue-700 shadow-sm">📷 Phone Camera</button>
+        <button onclick="switchScannerTab('gun')" id="tabScanGun" class="py-2 rounded-lg text-xs font-bold text-slate-600">🔫 USB / BT Scanner</button>
+      </div>
+
+      <!-- Camera Scanner View -->
+      <div id="cameraScannerSection" class="space-y-2.5">
+        <div class="bg-slate-900 rounded-2xl overflow-hidden relative min-h-[220px] flex items-center justify-center">
+          <div id="miReaderViewport" class="w-full"></div>
+        </div>
+        <p class="text-[11px] text-slate-600 leading-relaxed bg-blue-50 border border-blue-200 rounded-xl p-2.5">
+          <strong>Tip for Michigan Lottery Tickets:</strong> Point camera at the <strong>long slim barcode (ITF-14)</strong> on the <strong>back</strong> of the ticket (above the serial number), not the square UPC barcode.
+        </p>
+        <div id="cameraScanFeedback" class="hidden text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-300 rounded-xl p-2.5 text-center"></div>
+      </div>
+
+      <!-- USB / Bluetooth Handheld Scanner Setup View -->
+      <div id="gunScannerSection" class="hidden space-y-3">
+        <div class="bg-indigo-50 border border-indigo-200 rounded-2xl p-3.5 text-xs text-slate-700 space-y-2">
+          <p class="font-extrabold text-indigo-950 text-sm">Use Any USB or Bluetooth 2D Barcode Gun</p>
+          <p>Works with Tera, Netum, Zebra, or Honeywell scanners in standard <strong>Keyboard Wedge (HID)</strong> mode:</p>
+          <ol class="list-decimal list-inside space-y-1 text-[11px] text-slate-600">
+            <li>Pair your Bluetooth scanner or plug the USB receiver into your phone/tablet/PC.</li>
+            <li>Tap <strong>Activate Continuous Gun Mode</strong> below.</li>
+            <li>Walk down slots #1 to #62 and pull the trigger on the back ticket barcode—it automatically extracts the 3-digit ticket number and jumps to the next slot.</li>
+          </ol>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">Test Scan Here (or scan directly):</label>
+          <input type="text" id="modalGunTestInput" placeholder="Pull scanner trigger now..." onkeydown="handleModalGunTest(event)"
+                 class="w-full bg-slate-50 border-2 border-indigo-300 rounded-xl p-2.5 font-mono font-bold text-sm text-slate-900 focus:outline-none focus:border-indigo-600" />
+          <p id="modalGunTestResult" class="text-[11px] text-emerald-700 font-bold mt-1"></p>
+        </div>
+
+        <button onclick="activateContinuousGunFromModal()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-black py-3 rounded-xl text-xs shadow-sm">
+          Activate Continuous Gun Mode on Main Screen
+        </button>
       </div>
     </div>
   </div>
@@ -215,16 +375,33 @@
     let activeSlotNum = 1;
     let kpBuffer = "";
     let keypadVisible = true;
+    let autoAdvance3Digit = true;
     let isEditingPreviousShift = false;
     let stashedCurrentBins = null;
 
+    // Scanner state
+    let html5QrScanner = null;
+    let isCameraRunning = false;
+    let gunModeActive = false;
+
     function toggleHelpGuide() {
-      const banner = document.getElementById('helpGuideBanner');
-      banner.classList.toggle('hidden');
+      document.getElementById('helpGuideBanner').classList.toggle('hidden');
     }
 
-    // Default Ticket Price per Slot:
-    // Slots 1-2: $1 | 3-11: $2 | 12-27: $5 | 28-38: $10 | 39-50: $20 | 51-57: $30 | 58-62: $50
+    function toggleAutoAdvance() {
+      autoAdvance3Digit = !autoAdvance3Digit;
+      const btn = document.getElementById('btnAutoAdvance');
+      const stateSpan = document.getElementById('autoAdvanceState');
+      if (autoAdvance3Digit) {
+        btn.className = "px-2 py-1.5 rounded-xl border text-[10px] font-extrabold leading-tight text-center transition bg-emerald-50 border-emerald-400 text-emerald-800";
+        stateSpan.innerText = "3-Digit ON";
+      } else {
+        btn.className = "px-2 py-1.5 rounded-xl border text-[10px] font-extrabold leading-tight text-center transition bg-slate-100 border-slate-300 text-slate-600";
+        stateSpan.innerText = "Manual";
+      }
+    }
+
+    // Default Ticket Price per Slot (Preserved exact mapping)
     function getDefaultSlotPrice(slotNum) {
       if (slotNum >= 1 && slotNum <= 2) return 1;
       if (slotNum >= 3 && slotNum <= 11) return 2;
@@ -236,32 +413,36 @@
       return 5;
     }
 
-    // Vibrant color badges for each ticket dollar amount
+    // Soft, light-mode color badges for each ticket dollar amount
     function getPriceColorClasses(price) {
       switch (Number(price)) {
-        case 1:  return "bg-slate-700 text-white border-slate-800";
-        case 2:  return "bg-sky-600 text-white border-sky-700";
-        case 5:  return "bg-emerald-600 text-white border-emerald-700";
-        case 10: return "bg-amber-500 text-slate-950 border-amber-600";
-        case 20: return "bg-purple-600 text-white border-purple-700";
-        case 30: return "bg-rose-600 text-white border-rose-700";
-        case 50: return "bg-indigo-600 text-white border-indigo-700";
-        default: return "bg-slate-700 text-white border-slate-800";
+        case 1:  return "bg-slate-200 text-slate-900 border-slate-300";
+        case 2:  return "bg-sky-100 text-sky-900 border-sky-300";
+        case 5:  return "bg-emerald-100 text-emerald-900 border-emerald-300";
+        case 10: return "bg-amber-100 text-amber-950 border-amber-300";
+        case 20: return "bg-purple-100 text-purple-900 border-purple-300";
+        case 30: return "bg-rose-100 text-rose-900 border-rose-300";
+        case 50: return "bg-indigo-100 text-indigo-900 border-indigo-300";
+        default: return "bg-slate-200 text-slate-900 border-slate-300";
       }
     }
 
-    // Subtle matching top header tint on each slot card
     function getCardHeaderTint(price) {
       switch (Number(price)) {
-        case 1:  return "bg-slate-100 border-slate-200";
-        case 2:  return "bg-sky-50 border-sky-200";
-        case 5:  return "bg-emerald-50 border-emerald-200";
-        case 10: return "bg-amber-50 border-amber-200";
-        case 20: return "bg-purple-50 border-purple-200";
-        case 30: return "bg-rose-50 border-rose-200";
-        case 50: return "bg-indigo-50 border-indigo-200";
+        case 1:  return "bg-slate-100/80 border-slate-200";
+        case 2:  return "bg-sky-50/90 border-sky-200";
+        case 5:  return "bg-emerald-50/90 border-emerald-200";
+        case 10: return "bg-amber-50/90 border-amber-200";
+        case 20: return "bg-purple-50/90 border-purple-200";
+        case 30: return "bg-rose-50/90 border-rose-200";
+        case 50: return "bg-indigo-50/90 border-indigo-200";
         default: return "bg-slate-50 border-slate-200";
       }
+    }
+
+    function padTicket3(num) {
+      if (num === null || num === undefined || isNaN(num)) return '--';
+      return String(num).padStart(3, '0');
     }
 
     function unlockAudio() {
@@ -273,14 +454,17 @@
       }
     }
 
-    // Michigan Lottery packs count DOWN from highest ticket # to 000
+    // EXACT CALCULATION LOGIC PRESERVED:
+    // Michigan Lottery packs count DOWN from highest ticket # to 000.
+    // Includes optional priorPackSold when a cashier uses + NEW PACK mid-shift.
     function calculateBinSold(bin) {
-      if (bin.empty && !bin.soldOut) return 0;
-      if (bin.close === null) return 0;
+      const prior = Number(bin.priorPackSold || 0);
+      if (bin.empty && !bin.soldOut) return prior;
+      if (bin.close === null) return prior;
       if (bin.soldOut) {
-        return bin.open + 1;
+        return prior + (bin.open + 1);
       }
-      return Math.max(0, bin.open - bin.close);
+      return prior + Math.max(0, bin.open - bin.close);
     }
 
     function initApp() {
@@ -321,7 +505,8 @@
           close: null,
           scanned: false,
           empty: false,
-          soldOut: false
+          soldOut: false,
+          priorPackSold: 0
         });
       }
       return arr;
@@ -343,10 +528,10 @@
       if (isEditingPreviousShift) {
         btnRecall.classList.add('hidden');
         banner.classList.remove('hidden');
-        btnSave.innerHTML = 'Update &amp;<br><span class="text-emerald-700 font-extrabold">Roll Forward</span>';
+        btnSave.innerHTML = 'Update &amp;<br><span class="text-emerald-100 font-bold">Roll Forward</span>';
       } else {
         banner.classList.add('hidden');
-        btnSave.innerHTML = 'Save Shift &amp;<br><span class="text-emerald-700 font-extrabold">Roll Forward</span>';
+        btnSave.innerHTML = 'Save Shift &amp;<br><span class="text-emerald-100 font-bold">Roll Forward</span>';
         if (backupRaw) {
           btnRecall.classList.remove('hidden');
         } else {
@@ -368,7 +553,6 @@
           return;
         }
 
-        // Stash current shift state in case user cancels edit
         stashedCurrentBins = {
           bins: JSON.parse(JSON.stringify(bins)),
           date: document.getElementById('shiftDate').value,
@@ -444,12 +628,12 @@
           }
         };
 
-        card.className = `rounded-2xl border-2 overflow-hidden transition-all cursor-pointer shadow-sm ${
+        card.className = `rounded-2xl border-2 overflow-hidden transition-all cursor-pointer ${
           isSelected
-            ? 'bg-amber-50 border-amber-500 ring-2 ring-amber-400/60 shadow-md'
+            ? 'bg-blue-50/60 border-blue-500 ring-2 ring-blue-400/40 shadow-md'
             : bin.scanned 
-              ? 'bg-white border-emerald-500' 
-              : 'bg-white border-slate-300 hover:border-slate-400'
+              ? 'bg-white border-emerald-400 shadow-xs' 
+              : 'bg-white border-slate-200 hover:border-slate-300 shadow-xs'
         }`;
 
         let closeDisplayVal = '';
@@ -458,42 +642,43 @@
         } else if (bin.empty) {
           closeDisplayVal = '--';
         } else if (bin.close !== null) {
-          closeDisplayVal = bin.close;
+          closeDisplayVal = padTicket3(bin.close);
         }
 
-        const openDisplayVal = (bin.empty && bin.open === 0 && !bin.soldOut) ? '' : bin.open;
+        const openDisplayVal = (bin.empty && bin.open === 0 && !bin.soldOut) ? '' : padTicket3(bin.open);
 
         card.innerHTML = `
-          <div class="flex items-center justify-between px-2.5 py-2 border-b ${isSelected ? 'bg-amber-100/80 border-amber-300' : headerTint}">
+          <div class="flex items-center justify-between px-2.5 py-2 border-b ${isSelected ? 'bg-blue-100/70 border-blue-300' : headerTint}">
             <div class="flex items-center gap-1.5">
               <span class="font-black text-slate-900 text-sm">#${bin.slot}</span>
-              ${bin.soldOut ? '<span class="text-[9px] bg-amber-400 text-slate-950 px-1.5 py-0.5 rounded font-black uppercase">Out</span>' : (bin.empty ? '<span class="text-[9px] bg-sky-600 text-white px-1.5 py-0.5 rounded font-extrabold uppercase">Empty</span>' : '')}
+              ${bin.soldOut ? '<span class="text-[9px] bg-amber-400 text-slate-950 px-1.5 py-0.5 rounded font-black uppercase">Out</span>' : (bin.empty ? '<span class="text-[9px] bg-slate-500 text-white px-1.5 py-0.5 rounded font-bold uppercase">Empty</span>' : '')}
+              ${Number(bin.priorPackSold || 0) > 0 ? `<span class="text-[9px] bg-purple-600 text-white px-1.5 py-0.5 rounded font-bold">+${bin.priorPackSold}</span>` : ''}
             </div>
             <select onchange="updateBinPrice(${idx}, Number(this.value))" 
-                    class="font-black px-2 py-0.5 rounded-lg text-xs border ${priceBadgeClasses} focus:outline-none cursor-pointer shadow-sm">
+                    class="font-extrabold px-2 py-0.5 rounded-lg text-xs border ${priceBadgeClasses} focus:outline-none cursor-pointer">
               ${[1, 2, 5, 10, 20, 30, 50].map(p => `<option value="${p}" class="bg-white text-slate-900" ${bin.price === p ? 'selected' : ''}>$${p}</option>`).join('')}
             </select>
           </div>
 
           <div class="p-2.5">
             <div class="grid grid-cols-2 gap-1.5 text-xs font-mono">
-              <div class="bg-slate-100 p-1.5 rounded-xl border border-slate-300 text-center">
-                <span class="text-[9px] text-slate-500 font-extrabold block uppercase">Open</span>
-                <input type="number" value="${openDisplayVal}" placeholder="--"
+              <div class="bg-slate-50 p-1.5 rounded-xl border border-slate-200 text-center">
+                <span class="text-[9px] text-slate-400 font-extrabold block uppercase">Open</span>
+                <input type="text" inputmode="numeric" value="${openDisplayVal}" placeholder="--"
                        onchange="updateBinField(${idx}, 'open', parseInt(this.value, 10) || 0)"
-                       class="w-full bg-transparent text-center font-black text-slate-900 focus:outline-none" />
+                       class="w-full bg-transparent text-center font-black text-slate-800 focus:outline-none" />
               </div>
-              <div class="p-1.5 rounded-xl border ${bin.scanned ? 'bg-emerald-50 border-emerald-500' : 'bg-slate-100 border-slate-300'} text-center">
-                <span class="text-[9px] ${bin.scanned ? 'text-emerald-800' : 'text-slate-500'} font-extrabold block uppercase">Close</span>
+              <div class="p-1.5 rounded-xl border ${bin.scanned ? 'bg-emerald-50 border-emerald-400' : 'bg-slate-50 border-slate-200'} text-center">
+                <span class="text-[9px] ${bin.scanned ? 'text-emerald-700' : 'text-slate-400'} font-extrabold block uppercase">Close</span>
                 <input type="text" value="${closeDisplayVal}" placeholder="--" 
                        onchange="manualCloseInput(${bin.slot}, this.value)"
                        class="w-full bg-transparent text-center font-black ${bin.scanned ? 'text-emerald-800' : 'text-slate-900'} focus:outline-none" />
               </div>
             </div>
 
-            <div class="mt-2 pt-1.5 border-t border-slate-200 flex items-center justify-between text-xs">
-              <span class="text-slate-600 font-bold text-[11px]">${sold} sold</span>
-              <span class="font-black ${binAmount > 0 ? 'text-emerald-700' : 'text-slate-400'}">$${binAmount.toFixed(2)}</span>
+            <div class="mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between text-xs">
+              <span class="text-slate-500 font-bold text-[11px]">${sold} sold</span>
+              <span class="font-black ${binAmount > 0 ? 'text-emerald-600' : 'text-slate-400'}">$${binAmount.toFixed(2)}</span>
             </div>
           </div>
         `;
@@ -503,29 +688,34 @@
       document.getElementById('scannedCount').innerText = `${scannedTotal} / ${TOTAL_SLOTS}`;
       document.getElementById('shiftTotalMoney').innerText = `$${totalMoney.toFixed(2)}`;
       document.getElementById('shiftTotalTickets').innerText = `${totalTickets} tickets sold (${TOTAL_SLOTS} slots)`;
+      document.getElementById('gunActiveSlotLabel').innerText = activeSlotNum;
     }
 
     // ========================================================
-    // RAPID 10-KEY AUTO-ADVANCE KEYPAD LOGIC
+    // RAPID 10-KEY AUTO-ADVANCE KEYPAD & MISTAKE-PROOF ACTIONS
     // ========================================================
     function toggleKeypad() {
       keypadVisible = !keypadVisible;
       const drawer = document.getElementById('rapidKeypadDrawer');
       if (keypadVisible) {
         drawer.classList.remove('translate-y-full');
-        document.body.classList.add('pb-80');
+        document.body.classList.add('pb-[360px]');
       } else {
         drawer.classList.add('translate-y-full');
-        document.body.classList.remove('pb-80');
+        document.body.classList.remove('pb-[360px]');
       }
     }
 
     function selectSlotForKeypad(slotNum) {
       activeSlotNum = slotNum;
       kpBuffer = "";
-      if (!keypadVisible) toggleKeypad();
+      if (!keypadVisible && !gunModeActive) toggleKeypad();
       updateKeypadHeader();
       renderBins();
+      if (gunModeActive) {
+        const inp = document.getElementById('hardwareScannerInput');
+        if (inp) inp.focus();
+      }
     }
 
     function updateKeypadHeader() {
@@ -534,25 +724,40 @@
       
       const badge = document.getElementById('kpPriceBadge');
       badge.innerText = `$${bin.price} Ticket`;
-      badge.className = `text-xs font-black px-2.5 py-0.5 rounded-lg border shadow-sm ${getPriceColorClasses(bin.price)}`;
+      badge.className = `text-[11px] font-extrabold px-2 py-0.5 rounded-lg border ${getPriceColorClasses(bin.price)}`;
 
-      const openText = (bin.empty && bin.open === 0 && !bin.soldOut) ? 'Empty' : bin.open;
+      const openText = (bin.empty && bin.open === 0 && !bin.soldOut) ? 'Empty' : padTicket3(bin.open);
       document.getElementById('kpOpenLabel').innerText = `Open: ${openText}`;
 
-      let existingVal = "--";
+      const midBadge = document.getElementById('kpMidPackBadge');
+      if (Number(bin.priorPackSold || 0) > 0) {
+        midBadge.innerText = `+${bin.priorPackSold} prev pack`;
+        midBadge.classList.remove('hidden');
+      } else {
+        midBadge.classList.add('hidden');
+      }
+
+      let existingVal = "---";
       if (bin.soldOut) existingVal = "OUT";
       else if (bin.empty) existingVal = "EMPTY";
-      else if (bin.close !== null) existingVal = bin.close;
+      else if (bin.close !== null) existingVal = padTicket3(bin.close);
 
       document.getElementById('kpDisplay').innerText = kpBuffer !== "" ? kpBuffer : existingVal;
     }
 
     function kpPress(digit) {
       unlockAudio();
-      if (kpBuffer.length >= 4) return;
+      if (kpBuffer.length >= 3) return;
       kpBuffer += digit;
       document.getElementById('kpDisplay').innerText = kpBuffer;
       if (navigator.vibrate) navigator.vibrate(25);
+
+      // Auto-advance as soon as 3 digits are entered (when Auto-Next is ON)
+      if (autoAdvance3Digit && kpBuffer.length === 3) {
+        setTimeout(() => {
+          kpCommitAndNext();
+        }, 140);
+      }
     }
 
     function kpBackspace() {
@@ -568,9 +773,31 @@
         bin.scanned = false;
         bin.empty = false;
         bin.soldOut = false;
+        bin.priorPackSold = 0;
         saveBins();
       }
       updateKeypadHeader();
+    }
+
+    // One-Tap NO CHANGE (0 Sold) Button
+    function markBinNoChange() {
+      unlockAudio();
+      const bin = bins.find(b => b.slot === activeSlotNum);
+      if (!bin) return;
+
+      bin.close = bin.open;
+      bin.scanned = true;
+      bin.soldOut = false;
+      if (bin.open === 0 && Number(bin.priorPackSold || 0) === 0) {
+        bin.empty = true;
+      } else {
+        bin.empty = false;
+      }
+      kpBuffer = "";
+
+      if (navigator.vibrate) navigator.vibrate(35);
+      saveBins();
+      moveActiveSlot(1);
     }
 
     function kpCommitAndNext() {
@@ -581,7 +808,9 @@
       if (kpBuffer !== "") {
         const enteredVal = parseInt(kpBuffer, 10);
         if (enteredVal > bin.open && bin.open > 0) {
-          if (!confirm(`Close ticket #${enteredVal} is HIGHER than Open #${bin.open} (tickets count down to 000).\n\nDid you load a new pack? Click OK to save #${enteredVal} anyway, or Cancel to fix.`)) {
+          if (!confirm(`Close ticket #${padTicket3(enteredVal)} is HIGHER than Open #${padTicket3(bin.open)} (Michigan Lottery tickets count down to 000).\n\nDid you load a new pack? Tap Cancel and use "+ NEW PACK" instead, or OK to force save #${padTicket3(enteredVal)}.`)) {
+            kpBuffer = "";
+            updateKeypadHeader();
             return;
           }
         }
@@ -667,7 +896,7 @@
       const bin = bins.find(b => b.slot === slotNum);
       if (bin) {
         const clean = val.trim().toUpperCase();
-        if (clean === '' || clean === '--') {
+        if (clean === '' || clean === '--' || clean === '---') {
           bin.close = null;
           bin.scanned = false;
           bin.soldOut = false;
@@ -693,15 +922,286 @@
       }
     }
 
+    // ========================================================
+    // + NEW PACK MID-SHIFT HELPER LOGIC
+    // ========================================================
+    function openNewPackModal() {
+      const bin = bins.find(b => b.slot === activeSlotNum);
+      if (!bin) return;
+
+      document.getElementById('npSlotNum').innerText = bin.slot;
+      document.getElementById('npOldOpen').innerText = padTicket3(bin.open);
+
+      const note = document.getElementById('npFinishedPackNote');
+      if (bin.open > 0 && !bin.empty) {
+        note.innerText = `Old pack will be closed through 000 (+${bin.open + 1} tickets added to this shift's sales).`;
+        note.classList.remove('hidden');
+      } else {
+        note.innerText = `Slot was empty — loading fresh pack into Slot #${bin.slot}.`;
+      }
+
+      // Suggest standard Michigan Lottery pack top ticket number by price
+      let defaultTop = 99;
+      if (bin.price === 5) defaultTop = 59;
+      else if (bin.price === 10 || bin.price === 20) defaultTop = 29;
+      else if (bin.price === 30 || bin.price === 50) defaultTop = 19;
+
+      document.getElementById('npStartInput').value = padTicket3(defaultTop);
+      document.getElementById('npCurrentCloseInput').value = '';
+      document.getElementById('newPackModal').classList.remove('hidden');
+    }
+
+    function closeNewPackModal() {
+      document.getElementById('newPackModal').classList.add('hidden');
+    }
+
+    function setNewPackStart(num) {
+      document.getElementById('npStartInput').value = padTicket3(num);
+    }
+
+    function confirmNewPack() {
+      const bin = bins.find(b => b.slot === activeSlotNum);
+      if (!bin) return;
+
+      const newStartRaw = document.getElementById('npStartInput').value.trim();
+      const newCloseRaw = document.getElementById('npCurrentCloseInput').value.trim();
+
+      if (newStartRaw === '' || isNaN(parseInt(newStartRaw, 10))) {
+        alert("Please enter the starting ticket number of the new pack (e.g., 099, 059, 029, 019).");
+        return;
+      }
+
+      const newStart = parseInt(newStartRaw, 10);
+      const newClose = newCloseRaw !== '' ? parseInt(newCloseRaw, 10) : newStart;
+
+      if (newClose > newStart) {
+        alert(`Current front ticket #${padTicket3(newClose)} cannot be higher than new pack start #${padTicket3(newStart)}.`);
+        return;
+      }
+
+      // If previous pack was active in this bin, bank its sold-out tickets (oldOpen + 1)
+      if (bin.open > 0 && !bin.empty) {
+        bin.priorPackSold = Number(bin.priorPackSold || 0) + (bin.open + 1);
+      }
+
+      bin.open = newStart;
+      bin.close = newClose;
+      bin.scanned = true;
+      bin.empty = false;
+      bin.soldOut = false;
+
+      playSuccessChime();
+      closeNewPackModal();
+      saveBins();
+      moveActiveSlot(1);
+    }
+
+    // ========================================================
+    // MICHIGAN LOTTERY BARCODE PARSER + CAMERA & USB/BT GUN
+    // ========================================================
+    // Michigan Lottery back ITF barcode encodes: Game(3-4) + Pack(6-7) + Ticket(3) [+ optional check digit]
+    function extractMichiganLotteryTicketNumber(rawBarcode) {
+      const digitsOnly = String(rawBarcode || '').replace(/\D/g, '');
+      if (!digitsOnly) return null;
+
+      // If user or scanner sends a short 1-3 digit number directly
+      if (digitsOnly.length <= 3) {
+        return parseInt(digitsOnly, 10);
+      }
+
+      // Standard Michigan Lottery 13-digit ITF-14 / I2of5 back barcode:
+      // Format: [3-digit Game] [7-digit Pack] [3-digit Ticket] -> last 3 digits are ticket # (000-299)
+      if (digitsOnly.length === 13 || digitsOnly.length === 12) {
+        return parseInt(digitsOnly.slice(-3), 10);
+      }
+
+      // 14-digit ITF-14 with leading packaging indicator (0) or trailing check digit
+      if (digitsOnly.length === 14) {
+        // Check if last 3 digits form a valid pack ticket number (<= 299)
+        const last3 = parseInt(digitsOnly.slice(-3), 10);
+        if (last3 <= 299) return last3;
+        return parseInt(digitsOnly.slice(-4, -1), 10);
+      }
+
+      // 16-digit full control number (3 Game + 6 Pack + 3 Ticket + 4 extra) or 21-digit front PDF417
+      if (digitsOnly.length >= 16) {
+        // In 16-digit MI control number: positions 9..12 (0-indexed) are the 3-digit ticket #
+        const candidate = parseInt(digitsOnly.slice(9, 12), 10);
+        if (!isNaN(candidate) && candidate <= 299) return candidate;
+      }
+
+      // Fallback: last 3 digits
+      return parseInt(digitsOnly.slice(-3), 10);
+    }
+
+    function openScannerModal(defaultTab = 'camera') {
+      document.getElementById('scanModalSlot').innerText = activeSlotNum;
+      document.getElementById('scannerModal').classList.remove('hidden');
+      switchScannerTab(defaultTab);
+    }
+
+    function closeScannerModal() {
+      stopCameraScanner();
+      document.getElementById('scannerModal').classList.add('hidden');
+    }
+
+    function switchScannerTab(tab) {
+      const camSec = document.getElementById('cameraScannerSection');
+      const gunSec = document.getElementById('gunScannerSection');
+      const tabCam = document.getElementById('tabScanCamera');
+      const tabGun = document.getElementById('tabScanGun');
+
+      if (tab === 'camera') {
+        camSec.classList.remove('hidden');
+        gunSec.classList.add('hidden');
+        tabCam.className = "py-2 rounded-lg text-xs font-extrabold bg-white text-blue-700 shadow-sm";
+        tabGun.className = "py-2 rounded-lg text-xs font-bold text-slate-600";
+        startCameraScanner();
+      } else {
+        stopCameraScanner();
+        camSec.classList.add('hidden');
+        gunSec.classList.remove('hidden');
+        tabGun.className = "py-2 rounded-lg text-xs font-extrabold bg-white text-indigo-700 shadow-sm";
+        tabCam.className = "py-2 rounded-lg text-xs font-bold text-slate-600";
+        setTimeout(() => {
+          const testInp = document.getElementById('modalGunTestInput');
+          if (testInp) testInp.focus();
+        }, 100);
+      }
+    }
+
+    function startCameraScanner() {
+      if (isCameraRunning || typeof Html5Qrcode === 'undefined') return;
+      const feedback = document.getElementById('cameraScanFeedback');
+      feedback.classList.add('hidden');
+
+      html5QrScanner = new Html5Qrcode("miReaderViewport");
+      const config = {
+        fps: 12,
+        qrbox: { width: 260, height: 110 },
+        formatsToSupport: [
+          Html5QrcodeSupportedFormats.ITF,
+          Html5QrcodeSupportedFormats.CODE_128,
+          Html5QrcodeSupportedFormats.PDF_417,
+          Html5QrcodeSupportedFormats.EAN_13,
+          Html5QrcodeSupportedFormats.UPC_A
+        ]
+      };
+
+      html5QrScanner.start(
+        { facingMode: "environment" },
+        config,
+        (decodedText) => {
+          const ticketNum = extractMichiganLotteryTicketNumber(decodedText);
+          if (ticketNum !== null && !isNaN(ticketNum)) {
+            unlockAudio();
+            playSuccessChime();
+            if (navigator.vibrate) navigator.vibrate(70);
+
+            const bin = bins.find(b => b.slot === activeSlotNum);
+            if (bin) {
+              bin.close = ticketNum;
+              bin.scanned = true;
+              bin.empty = false;
+              bin.soldOut = false;
+              saveBins();
+            }
+
+            feedback.innerText = `Scanned Slot #${activeSlotNum} → Ticket #${padTicket3(ticketNum)}! Advancing...`;
+            feedback.classList.remove('hidden');
+
+            moveActiveSlot(1);
+            document.getElementById('scanModalSlot').innerText = activeSlotNum;
+          }
+        },
+        () => {}
+      ).then(() => {
+        isCameraRunning = true;
+      }).catch(err => {
+        feedback.innerText = "Camera permission needed or not available on this device. Use USB/BT Gun or Keypad.";
+        feedback.classList.remove('hidden');
+      });
+    }
+
+    function stopCameraScanner() {
+      if (html5QrScanner && isCameraRunning) {
+        html5QrScanner.stop().then(() => {
+          html5QrScanner.clear();
+          isCameraRunning = false;
+        }).catch(() => {
+          isCameraRunning = false;
+        });
+      }
+    }
+
+    // USB / Bluetooth Handheld Barcode Scanner Handlers
+    function activateContinuousGunFromModal() {
+      closeScannerModal();
+      toggleGunMode(true);
+    }
+
+    function toggleGunMode(forceState) {
+      gunModeActive = (typeof forceState === 'boolean') ? forceState : !gunModeActive;
+      const banner = document.getElementById('gunModeBanner');
+      const headerBtn = document.getElementById('btnHeaderGun');
+
+      if (gunModeActive) {
+        banner.classList.remove('hidden');
+        headerBtn.className = "bg-indigo-600 text-white border border-indigo-700 font-extrabold px-3 py-2 rounded-xl text-xs shadow-sm active:scale-95 transition flex items-center gap-1";
+        document.getElementById('gunActiveSlotLabel').innerText = activeSlotNum;
+        setTimeout(() => {
+          const inp = document.getElementById('hardwareScannerInput');
+          if (inp) inp.focus();
+        }, 80);
+      } else {
+        banner.classList.add('hidden');
+        headerBtn.className = "bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-bold px-3 py-2 rounded-xl text-xs shadow-sm active:scale-95 transition flex items-center gap-1";
+      }
+    }
+
+    function handleGunKeydown(e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const inp = e.target;
+        const raw = inp.value.trim();
+        inp.value = '';
+        if (!raw) return;
+
+        const ticketNum = extractMichiganLotteryTicketNumber(raw);
+        if (ticketNum !== null && !isNaN(ticketNum)) {
+          kpBuffer = String(ticketNum);
+          kpCommitAndNext();
+          document.getElementById('gunActiveSlotLabel').innerText = activeSlotNum;
+          document.getElementById('lastScanBadge').innerText = `Gun Scanned Ticket #${padTicket3(ticketNum)}`;
+        }
+      }
+    }
+
+    function handleModalGunTest(e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const raw = e.target.value.trim();
+        e.target.value = '';
+        const ticketNum = extractMichiganLotteryTicketNumber(raw);
+        const res = document.getElementById('modalGunTestResult');
+        if (ticketNum !== null && !isNaN(ticketNum)) {
+          res.innerText = `Success! Raw "${raw}" → Extracted Michigan Lottery Ticket #${padTicket3(ticketNum)}`;
+          playSuccessChime();
+        } else {
+          res.innerText = `Could not parse ticket number from "${raw}".`;
+        }
+      }
+    }
+
     function setFilter(type) {
       currentFilter = type;
       ['all', 'pending', 'scanned'].forEach(f => {
         const btn = document.getElementById(`btnFilter${f.charAt(0).toUpperCase() + f.slice(1)}`);
         if (btn) {
           if (f === type) {
-            btn.className = "px-3.5 py-1.5 rounded-lg text-xs font-extrabold bg-slate-900 text-white shadow-sm transition";
+            btn.className = "px-3.5 py-1.5 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-sm transition";
           } else {
-            btn.className = "px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-700 hover:text-slate-950 transition";
+            btn.className = "px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition";
           }
         }
       });
@@ -717,7 +1217,7 @@
         const gain1 = audioCtx.createGain();
         osc1.type = 'sine';
         osc1.frequency.setValueAtTime(987.77, now);
-        gain1.gain.setValueAtTime(0.25, now);
+        gain1.gain.setValueAtTime(0.2, now);
         gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
         osc1.connect(gain1);
         gain1.connect(audioCtx.destination);
@@ -728,17 +1228,17 @@
         const gain2 = audioCtx.createGain();
         osc2.type = 'sine';
         osc2.frequency.setValueAtTime(1760, now + 0.08);
-        gain2.gain.setValueAtTime(0.3, now + 0.08);
-        gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+        gain2.gain.setValueAtTime(0.25, now + 0.08);
+        gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
         osc2.connect(gain2);
         gain2.connect(audioCtx.destination);
         osc2.start(now + 0.08);
-        osc2.stop(now + 0.35);
+        osc2.stop(now + 0.32);
       } catch (e) {}
     }
 
     // ========================================================
-    // SHIFT ROLL & GOOGLE SHEET SYNC (SUPPORTS RECALL UPDATE)
+    // SHIFT ROLL & GOOGLE SHEET SYNC (EXACT PAYLOAD PRESERVED)
     // ========================================================
     function closeAndRollShift() {
       const cashier = document.getElementById('employeeSelect').value;
@@ -761,7 +1261,6 @@
 
       document.getElementById('headerSub').innerText = "Syncing to Google Sheets...";
 
-      // Save backup snapshot of this shift so it can be recalled later if a customer buys tickets after close
       const shiftSnapshot = {
         date: date,
         day: day,
@@ -771,6 +1270,7 @@
       };
       localStorage.setItem(LAST_SHIFT_BACKUP_KEY, JSON.stringify(shiftSnapshot));
 
+      // Exact webhook JSON structure preserved for your Google Apps Script
       const payload = {
         date: date,
         day: day,
@@ -810,6 +1310,7 @@
         b.close = null;
         b.scanned = false;
         b.soldOut = false;
+        b.priorPackSold = 0;
       });
 
       const wasEditing = isEditingPreviousShift;
