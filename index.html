@@ -109,50 +109,41 @@
     }
   </style>
 </head>
-<body class="min-h-screen flex flex-col pb-[360px]">
+<body class="min-h-screen flex flex-col pb-[350px]">
 
   <!-- ============================================================
        MAIN INTERACTIVE SCREEN WRAPPER (HIDDEN WHEN PRINTING)
        ============================================================ -->
   <div id="appScreenWrapper" class="flex-1 flex flex-col">
 
-    <!-- 1. Clean Light Top Header -->
-    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 px-3.5 py-3 shadow-sm">
-      <div class="max-w-5xl mx-auto flex items-center justify-between gap-1.5">
-        <div class="flex items-center gap-2 min-w-0">
-          <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-black text-base shadow-sm shrink-0">
-            $
-          </div>
-          <div class="truncate">
-            <h1 class="text-sm sm:text-base font-extrabold text-slate-900 tracking-tight truncate">
-              Roy's Instant Lottery
+    <!-- 1. Ultra-Clean Compact Top Header (No Sync Button Clutter) -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 px-3 py-2 shadow-xs">
+      <div class="max-w-5xl mx-auto flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <h1 class="text-sm sm:text-base font-black text-slate-900 tracking-tight truncate">
+              Roy's Lottery
             </h1>
-            <p id="headerSub" class="text-[10px] sm:text-[11px] text-slate-500 font-semibold truncate">Connecting to Live Sheet...</p>
+            <button onclick="toggleHelpGuide()" id="btnToggleHelp" class="w-5 h-5 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 font-black text-[11px] flex items-center justify-center shrink-0" title="Quick Guide">
+              ?
+            </button>
           </div>
+          <p id="headerSub" class="text-[10px] text-emerald-600 font-bold truncate leading-tight">Live Syncing...</p>
         </div>
 
-        <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
-          <!-- Manual Cloud Sync / Refresh Button -->
-          <button onclick="manualCloudRefresh()" id="btnCloudSync" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold px-2.5 py-2 rounded-xl text-xs shadow-sm active:scale-95 transition flex items-center gap-1" title="Sync latest numbers across all phones & computers">
-            <span id="syncIcon">🔄</span>
-            <span class="hidden lg:inline">Sync</span>
-          </button>
-          <button onclick="openScannerModal('camera')" class="bg-blue-600 hover:bg-blue-500 active:scale-95 text-white font-bold px-2.5 sm:px-3 py-2 rounded-xl text-xs shadow-sm transition flex items-center gap-1">
+        <div class="flex items-center gap-1.5 shrink-0">
+          <!-- Combined Camera + USB/BT Scanner Button -->
+          <button onclick="openScannerModal('camera')" id="btnHeaderScan" class="bg-blue-600 hover:bg-blue-500 active:scale-95 text-white font-extrabold px-2.5 sm:px-3 py-1.5 rounded-xl text-xs shadow-xs transition flex items-center gap-1" title="Scan Ticket (Camera or USB/BT Gun)">
             <span>📷</span>
-            <span class="hidden md:inline">Scan</span>
+            <span>Scan</span>
           </button>
-          <button onclick="openScannerModal('gun')" id="btnHeaderGun" class="bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-bold px-2.5 sm:px-3 py-2 rounded-xl text-xs shadow-sm active:scale-95 transition flex items-center gap-1" title="USB / Bluetooth Scanner Gun">
-            <span>🔫</span>
-            <span class="hidden md:inline">Gun</span>
-          </button>
-          <button onclick="openPdfActionModal()" class="bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold px-2.5 sm:px-3 py-2 rounded-xl text-xs shadow-sm active:scale-95 transition flex items-center gap-1" title="Share PDF or Print 1-Page Shift Sheet">
+          <!-- Combined Share / Print PDF Button -->
+          <button onclick="openPdfActionModal()" class="bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white font-extrabold px-2.5 sm:px-3 py-1.5 rounded-xl text-xs shadow-xs transition flex items-center gap-1" title="Share PDF or Print 1-Page Sheet">
             <span>📄</span>
-            <span class="hidden sm:inline">Share / Print</span>
+            <span>PDF</span>
           </button>
-          <button onclick="toggleHelpGuide()" id="btnToggleHelp" class="bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold px-2 py-2 rounded-xl text-xs active:scale-95 transition">
-            Help
-          </button>
-          <button onclick="toggleKeypad()" id="btnToggleKeypad" class="bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold px-2.5 sm:px-3 py-2 rounded-xl text-xs shadow-sm active:scale-95 transition">
+          <!-- Keypad Toggle -->
+          <button onclick="toggleKeypad()" id="btnToggleKeypad" class="bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-extrabold px-2.5 sm:px-3 py-1.5 rounded-xl text-xs shadow-xs transition">
             Keypad
           </button>
         </div>
@@ -160,80 +151,78 @@
     </header>
 
     <!-- Main Workspace -->
-    <main class="max-w-5xl w-full mx-auto px-3.5 mt-3 space-y-3 flex-1">
+    <main class="max-w-5xl w-full mx-auto px-3 mt-2 space-y-2 flex-1">
 
-      <!-- Active USB / Bluetooth Barcode Gun Listener Bar -->
-      <div id="gunModeBanner" class="hidden bg-indigo-50 border-2 border-indigo-400 rounded-2xl p-3 shadow-sm flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-2.5">
-          <span class="w-3 h-3 rounded-full bg-indigo-600 animate-ping"></span>
+      <!-- Active USB / Bluetooth Barcode Gun Listener Bar (Shown when Gun Mode is ON) -->
+      <div id="gunModeBanner" class="hidden bg-indigo-50 border-2 border-indigo-400 rounded-xl p-2.5 shadow-xs flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-indigo-600 animate-ping"></span>
           <div>
-            <p class="text-xs font-black text-indigo-950">USB / Bluetooth Scanner Gun Ready (Slot #<span id="gunActiveSlotLabel">1</span>)</p>
-            <p class="text-[11px] text-indigo-800 font-medium">Pull trigger on the back ITF barcode of Michigan Lottery ticket — auto-extracts 3-digit ticket # &amp; advances.</p>
+            <p class="text-xs font-black text-indigo-950">Scanner Gun Active (Slot #<span id="gunActiveSlotLabel">1</span>)</p>
+            <p class="text-[10px] text-indigo-800 font-medium">Pull trigger on back barcode — auto-extracts 3-digit ticket # &amp; advances.</p>
           </div>
         </div>
-        <div class="flex items-center gap-2 w-full sm:w-auto">
+        <div class="flex items-center gap-1.5 w-full sm:w-auto">
           <input type="text" id="hardwareScannerInput" autocomplete="off" inputmode="none"
-                 placeholder="Scan barcode here..."
+                 placeholder="Scan barcode..."
                  onkeydown="handleGunKeydown(event)"
-                 class="flex-1 sm:w-52 bg-white border-2 border-indigo-400 rounded-xl px-3 py-1.5 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-          <button onclick="toggleGunMode(false)" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold px-2.5 py-1.5 rounded-xl text-xs">
-            Turn Off
+                 class="flex-1 sm:w-44 bg-white border-2 border-indigo-400 rounded-lg px-2.5 py-1 text-xs font-mono font-bold text-slate-900 focus:outline-none" />
+          <button onclick="toggleGunMode(false)" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold px-2 py-1 rounded-lg text-xs">
+            Off
           </button>
         </div>
       </div>
 
       <!-- Editing Previous Shift Warning Banner -->
-      <div id="editPreviousBanner" class="hidden bg-amber-100 border-2 border-amber-500 text-amber-950 rounded-2xl p-3 shadow-sm flex flex-wrap items-center justify-between gap-2">
+      <div id="editPreviousBanner" class="hidden bg-amber-100 border-2 border-amber-500 text-amber-950 rounded-xl p-2.5 shadow-xs flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2">
-          <span class="bg-amber-500 text-white font-black text-[10px] uppercase tracking-wider px-2 py-1 rounded-lg">Edit Mode</span>
-          <div>
-            <p id="editPreviousText" class="text-xs font-black">Editing Previous Shift</p>
-            <p class="text-[11px] font-medium text-amber-900">Fix the sold ticket slot(s) below, then tap <strong>Update &amp; Roll Forward</strong>.</p>
-          </div>
+          <span class="bg-amber-500 text-white font-black text-[10px] uppercase px-2 py-0.5 rounded">Edit Mode</span>
+          <p id="editPreviousText" class="text-xs font-black">Editing Previous Shift</p>
         </div>
-        <button onclick="cancelRecallShift()" class="bg-white hover:bg-slate-50 text-slate-900 border border-amber-400 font-extrabold px-3 py-1.5 rounded-xl text-xs shadow-sm">
-          Cancel Edit
+        <button onclick="cancelRecallShift()" class="bg-white hover:bg-slate-50 text-slate-900 border border-amber-400 font-extrabold px-2.5 py-1 rounded-lg text-xs">
+          Cancel
         </button>
       </div>
 
       <!-- Collapsible Employee Quick-Start Guide -->
-      <div id="helpGuideBanner" class="hidden bg-white border-2 border-amber-300 rounded-2xl p-4 shadow-sm text-xs text-slate-700">
-        <div class="flex items-center justify-between mb-2">
+      <div id="helpGuideBanner" class="hidden bg-white border-2 border-amber-300 rounded-2xl p-3.5 shadow-sm text-xs text-slate-700">
+        <div class="flex items-center justify-between mb-1.5">
           <div class="flex items-center gap-2">
-            <span class="bg-amber-400 text-slate-950 font-black text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-md">Easy Guide</span>
+            <span class="bg-amber-400 text-slate-950 font-black text-[10px] uppercase px-2 py-0.5 rounded">Easy Guide</span>
             <h2 class="font-extrabold text-slate-900 text-sm">How to Count Shifts Without Mistakes</h2>
           </div>
           <button onclick="toggleHelpGuide()" class="text-slate-500 hover:text-slate-900 font-bold text-xs underline">Close</button>
         </div>
-        <ol class="list-decimal list-inside space-y-1.5 leading-relaxed">
-          <li><strong>Live Multi-Device Sync:</strong> Every change you make (editing an Open #, entering a Close #, or loading a new pack) syncs automatically to Google Sheets so every phone and computer sees the exact same numbers. Tap <strong>🔄 Sync</strong> anytime to refresh.</li>
-          <li><strong>No Tickets Sold in a Slot?</strong> Tap the big blue <strong>NO CHANGE (0 Sold)</strong> button. It copies Open to Close and jumps to the next slot in 1 tap.</li>
-          <li><strong>NEXT SLOT &rarr; Button:</strong> If you typed digits, it saves and advances. If <code>CLOSE #</code> is blank (<code>---</code>), tapping <strong>NEXT SLOT &rarr;</strong> safely moves to the next slot <em>without</em> marking the slot checked.</li>
-          <li><strong>Pack Sold Out Completely?</strong> Tap <strong>SOLD OUT (Through 000)</strong> to count down through ticket 000.</li>
-          <li><strong>Loaded a New Pack Mid-Shift?</strong> Tap <strong>+ NEW PACK</strong> on the keypad, pick the new pack's starting number (<code>099</code>, <code>059</code>, <code>029</code>, <code>019</code>), and the app automatically adds the finished pack's sold tickets and sets your new Open number.</li>
-          <li><strong>Share or Print 1-Page PDF:</strong> Tap <strong>📄 Share / Print</strong> anytime to share the 1-page PDF file (WhatsApp, Text, Email) or print a physical sheet.</li>
+        <ol class="list-decimal list-inside space-y-1 leading-relaxed text-[11px]">
+          <li><strong>Automatic Real-Time Sync:</strong> Every change syncs automatically across all phones, tablets, and computers—no manual sync needed.</li>
+          <li><strong>No Tickets Sold in a Slot?</strong> Tap <strong>NO CHANGE (0 Sold)</strong> to copy Open to Close and jump to the next slot in 1 tap.</li>
+          <li><strong>NEXT SLOT &rarr; Button:</strong> Saves if digits are typed; if <code>CLOSE #</code> is blank (<code>---</code>), it moves to the next slot without marking it checked.</li>
+          <li><strong>Pack Sold Out?</strong> Tap <strong>SOLD OUT (Through 000)</strong> to count down through ticket 000.</li>
+          <li><strong>New Pack Loaded Mid-Shift?</strong> Tap <strong>+ NEW PACK</strong> on the keypad and pick the starting ticket # (<code>099</code>, <code>059</code>, <code>029</code>, <code>019</code>).</li>
+          <li><strong>Share or Print 1-Page PDF:</strong> Tap <strong>📄 PDF</strong> anytime to share via WhatsApp/Text/Email or print.</li>
         </ol>
       </div>
       
-      <!-- 2. Shift Meta Card -->
-      <div class="bg-white border border-slate-200 rounded-2xl p-3.5 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs shadow-sm">
+      <!-- 2. Compact Shift Meta Card (Slots Checked moved inline into Progress label!) -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-2.5 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs shadow-xs">
         <div>
-          <label class="block text-slate-500 text-[10px] uppercase font-extrabold tracking-wider mb-1">Date</label>
-          <input type="date" id="shiftDate" onchange="updateDateDisplay(); scheduleCloudPush();" class="w-full bg-slate-50 border border-slate-300 text-slate-900 rounded-xl p-2 font-bold focus:ring-2 focus:ring-blue-500 focus:bg-white focus:outline-none">
-          <span id="dayLabel" class="text-[11px] text-blue-600 font-bold mt-1 block"></span>
+          <label class="block text-slate-500 text-[10px] uppercase font-extrabold tracking-wider mb-0.5">
+            Date <span id="dayLabel" class="text-blue-600 font-black"></span>
+          </label>
+          <input type="date" id="shiftDate" onchange="updateDateDisplay(); scheduleCloudPush();" class="w-full bg-slate-50 border border-slate-300 text-slate-900 rounded-xl px-2.5 py-1.5 text-xs font-bold focus:ring-2 focus:ring-blue-500 focus:bg-white focus:outline-none">
         </div>
         <div>
-          <label class="block text-slate-500 text-[10px] uppercase font-extrabold tracking-wider mb-1">Shift</label>
-          <select id="shiftSelect" onchange="changeShift(this.value)" class="w-full bg-slate-50 border border-slate-300 text-slate-900 rounded-xl p-2 font-bold focus:ring-2 focus:ring-blue-500 focus:bg-white focus:outline-none">
-            <option value="1">Shift 1 (Day / Open)</option>
-            <option value="2">Shift 2 (Mid / Close)</option>
+          <label class="block text-slate-500 text-[10px] uppercase font-extrabold tracking-wider mb-0.5">Shift</label>
+          <select id="shiftSelect" onchange="changeShift(this.value)" class="w-full bg-slate-50 border border-slate-300 text-slate-900 rounded-xl px-2.5 py-1.5 text-xs font-bold focus:ring-2 focus:ring-blue-500 focus:bg-white focus:outline-none">
+            <option value="1">Shift 1 (Open)</option>
+            <option value="2">Shift 2 (Mid/Close)</option>
             <option value="3">Shift 3 (Night)</option>
           </select>
         </div>
         <div>
-          <label class="block text-slate-500 text-[10px] uppercase font-extrabold tracking-wider mb-1">Cashier</label>
-          <select id="employeeSelect" onchange="saveCurrentEmployee()" class="w-full bg-slate-50 border border-slate-300 text-slate-900 rounded-xl p-2 font-bold focus:ring-2 focus:ring-blue-500 focus:bg-white focus:outline-none">
-            <option value="Lynn Shene">Lynn Shene (Manager)</option>
+          <label class="block text-slate-500 text-[10px] uppercase font-extrabold tracking-wider mb-0.5">Cashier</label>
+          <select id="employeeSelect" onchange="saveCurrentEmployee()" class="w-full bg-slate-50 border border-slate-300 text-slate-900 rounded-xl px-2.5 py-1.5 text-xs font-bold focus:ring-2 focus:ring-blue-500 focus:bg-white focus:outline-none">
+            <option value="Lynn Shene">Lynn Shene</option>
             <option value="Shannon">Shannon</option>
             <option value="Jeckie">Jeckie</option>
             <option value="Heather">Heather</option>
@@ -242,46 +231,45 @@
           </select>
         </div>
         <div>
-          <label class="block text-slate-500 text-[10px] uppercase font-extrabold tracking-wider mb-1">Progress</label>
-          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2 text-center">
-            <span id="scannedCount" class="font-black text-emerald-600 text-sm">0 / 62</span>
-            <span class="text-[10px] text-slate-500 block font-semibold">Slots Checked</span>
+          <label class="block text-slate-500 text-[10px] uppercase font-extrabold tracking-wider mb-0.5">
+            Progress <span class="text-emerald-600 font-bold normal-case">&bull; Slots Checked</span>
+          </label>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-center">
+            <span id="scannedCount" class="font-black text-emerald-700 text-xs">0 / 62</span>
           </div>
         </div>
       </div>
 
-      <!-- 3. Financial Sales Summary Card -->
-      <div class="bg-emerald-50 border-2 border-emerald-300 text-slate-900 rounded-2xl p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-2.5 shadow-sm">
+      <!-- 3. Slim Financial Sales Summary Strip -->
+      <div class="bg-emerald-50 border border-emerald-300 text-slate-900 rounded-2xl px-3 py-2 flex items-center justify-between gap-2 shadow-xs">
         <div class="min-w-0">
-          <p class="text-[10px] text-emerald-800 font-extrabold uppercase tracking-wider">Calculated Shift Sales</p>
-          <p id="shiftTotalMoney" class="text-2xl sm:text-4xl font-black text-emerald-700 tracking-tight leading-tight">$0.00</p>
-          <p id="shiftTotalTickets" class="text-[11px] sm:text-xs text-slate-600 font-semibold mt-0.5 truncate">0 tickets sold (62 slots)</p>
+          <div class="flex items-baseline gap-2">
+            <span id="shiftTotalMoney" class="text-xl sm:text-3xl font-black text-emerald-700 tracking-tight leading-none">$0.00</span>
+            <span id="shiftTotalTickets" class="text-[11px] text-slate-600 font-bold truncate">0 tickets sold</span>
+          </div>
         </div>
-        <div class="flex flex-wrap items-center gap-2 shrink-0">
-          <button onclick="openPdfActionModal()" class="bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold px-3.5 py-2.5 rounded-xl text-[11px] sm:text-xs active:scale-95 transition shadow-sm text-center leading-tight">
-            📄 Share / Print<br><span class="text-[10px] font-bold text-indigo-100">1-Page PDF</span>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button onclick="recallPreviousShift()" id="btnRecallShift" class="hidden bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-400 font-extrabold px-2.5 py-2 rounded-xl text-[11px] active:scale-95 transition leading-tight">
+            Recall
           </button>
-          <button onclick="recallPreviousShift()" id="btnRecallShift" class="hidden bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-400 font-extrabold px-3 py-2.5 rounded-xl text-[11px] sm:text-xs active:scale-95 transition shadow-sm text-center leading-tight">
-            Recall<br><span class="text-[10px] font-bold">Last Shift</span>
-          </button>
-          <button onclick="closeAndRollShift()" id="btnSaveRoll" class="bg-emerald-600 hover:bg-emerald-500 text-white font-black px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-xl text-[11px] sm:text-xs active:scale-95 transition shadow-sm text-center leading-tight">
-            Save Shift &amp;<br><span class="text-emerald-100 font-bold">Roll Forward</span>
+          <button onclick="closeAndRollShift()" id="btnSaveRoll" class="bg-emerald-600 hover:bg-emerald-500 text-white font-black px-3 py-2 rounded-xl text-[11px] sm:text-xs active:scale-95 transition shadow-xs leading-tight">
+            Save &amp; Roll Shift
           </button>
         </div>
       </div>
 
-      <!-- 4. Filter Bar & Mistake-Prevention Status -->
-      <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-        <div class="flex gap-1 bg-slate-200/80 p-1 rounded-xl border border-slate-300/80">
-          <button onclick="setFilter('all')" id="btnFilterAll" class="px-3.5 py-1.5 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-sm transition">All (62)</button>
-          <button onclick="setFilter('pending')" id="btnFilterPending" class="px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">Pending</button>
-          <button onclick="setFilter('scanned')" id="btnFilterScanned" class="px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">Checked</button>
+      <!-- 4. Compact Filter Bar -->
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex gap-1 bg-slate-200/80 p-0.5 rounded-xl border border-slate-300/80">
+          <button onclick="setFilter('all')" id="btnFilterAll" class="px-3 py-1 rounded-lg text-[11px] font-extrabold bg-white text-slate-900 shadow-xs transition">All (62)</button>
+          <button onclick="setFilter('pending')" id="btnFilterPending" class="px-3 py-1 rounded-lg text-[11px] font-bold text-slate-600 hover:text-slate-900 transition">Pending</button>
+          <button onclick="setFilter('scanned')" id="btnFilterScanned" class="px-3 py-1 rounded-lg text-[11px] font-bold text-slate-600 hover:text-slate-900 transition">Checked</button>
         </div>
-        <span id="lastScanBadge" class="text-[11px] font-semibold text-slate-500">Tap any card to enter Close # on App Keypad</span>
+        <span id="lastScanBadge" class="text-[10px] font-semibold text-slate-500 truncate">Tap card &rarr; App Keypad</span>
       </div>
 
-      <!-- 5. 62 Lottery Slot Cards -->
-      <div id="binsGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 pt-1"></div>
+      <!-- 5. 62 Lottery Slot Cards (Read-Only Display Tiles — App Keypad Only!) -->
+      <div id="binsGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 pt-0.5"></div>
     </main>
   </div>
 
@@ -351,32 +339,32 @@
 
   <!-- 6. Mistake-Proof Light 10-Key Bottom App Keypad -->
   <div id="rapidKeypadDrawer" class="fixed bottom-0 inset-x-0 z-40 bg-white border-t-2 border-slate-300 shadow-[0_-8px_25px_-5px_rgba(15,23,42,0.12)] transition-transform duration-200">
-    <div class="max-w-lg mx-auto p-2.5 space-y-2">
+    <div class="max-w-lg mx-auto p-2 space-y-1.5">
       
       <!-- Active Slot Status Bar -->
-      <div class="flex items-center justify-between bg-slate-100 border border-slate-300 rounded-2xl px-2.5 py-2">
+      <div class="flex items-center justify-between bg-slate-100 border border-slate-300 rounded-2xl px-2 py-1.5">
         <div class="flex items-center gap-1.5">
-          <button onclick="moveActiveSlot(-1)" class="bg-white hover:bg-slate-200 active:bg-slate-300 text-slate-800 border border-slate-300 font-black px-2.5 py-2 rounded-xl text-sm shadow-sm" title="Previous Slot">&larr;</button>
+          <button onclick="moveActiveSlot(-1)" class="bg-white hover:bg-slate-200 active:bg-slate-300 text-slate-800 border border-slate-300 font-black px-2.5 py-2 rounded-xl text-sm shadow-xs" title="Previous Slot">&larr;</button>
           <div>
             <div class="flex items-center gap-1.5">
-              <span id="kpSlotLabel" class="text-base sm:text-lg font-black text-slate-900 tracking-tight">SLOT #1</span>
-              <span id="kpPriceBadge" class="text-[11px] font-extrabold px-2 py-0.5 rounded-lg border">$1 Ticket</span>
+              <span id="kpSlotLabel" class="text-base font-black text-slate-900 tracking-tight">SLOT #1</span>
+              <span id="kpPriceBadge" class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md border">$1</span>
             </div>
-            <div class="flex items-center gap-2 mt-0.5">
+            <div class="flex items-center gap-1.5 mt-0.5">
               <span id="kpOpenLabel" class="text-xs font-mono font-bold text-slate-600">Open: 000</span>
-              <button onclick="openEditOpenModal()" class="text-[10px] font-extrabold text-blue-700 bg-blue-100 hover:bg-blue-200 px-1.5 py-0.5 rounded" title="Change Open # using App Keypad">Edit Open</button>
+              <button onclick="openEditOpenModal()" class="text-[10px] font-extrabold text-blue-700 bg-blue-100 hover:bg-blue-200 px-1.5 py-0.5 rounded" title="Change Open # using App Keypad">Edit</button>
               <span id="kpMidPackBadge" class="hidden text-[10px] font-extrabold bg-purple-100 text-purple-800 px-1.5 py-0.5 rounded">+Pack</span>
             </div>
           </div>
-          <button onclick="moveActiveSlot(1)" class="bg-white hover:bg-slate-200 active:bg-slate-300 text-slate-800 border border-slate-300 font-black px-2.5 py-2 rounded-xl text-sm shadow-sm" title="Next Slot">&rarr;</button>
+          <button onclick="moveActiveSlot(1)" class="bg-white hover:bg-slate-200 active:bg-slate-300 text-slate-800 border border-slate-300 font-black px-2.5 py-2 rounded-xl text-sm shadow-xs" title="Next Slot">&rarr;</button>
         </div>
 
         <div class="flex items-center gap-1.5">
-          <button onclick="toggleAutoAdvance()" id="btnAutoAdvance" class="px-2 py-1.5 rounded-xl border text-[10px] font-extrabold leading-tight text-center transition bg-emerald-50 border-emerald-400 text-emerald-800" title="Automatically jump to next slot after typing 3 digits">
+          <button onclick="toggleAutoAdvance()" id="btnAutoAdvance" class="px-2 py-1 rounded-xl border text-[10px] font-extrabold leading-tight text-center transition bg-emerald-50 border-emerald-400 text-emerald-800" title="Automatically jump to next slot after typing 3 digits">
             Auto-Next<br><span id="autoAdvanceState" class="font-black">3-Digit ON</span>
           </button>
 
-          <div class="bg-white border-2 border-blue-500 rounded-xl px-2.5 py-1 min-w-[78px] text-center shadow-inner">
+          <div class="bg-white border-2 border-blue-500 rounded-xl px-2.5 py-1 min-w-[74px] text-center shadow-inner">
             <span class="text-[9px] text-slate-400 font-extrabold uppercase block leading-none">Close #</span>
             <span id="kpDisplay" class="text-xl font-mono font-black text-blue-700 leading-tight">---</span>
           </div>
@@ -385,39 +373,39 @@
 
       <!-- 3 Mistake-Proof One-Tap Action Buttons -->
       <div class="grid grid-cols-3 gap-1.5">
-        <button onclick="markBinNoChange()" class="bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white font-extrabold py-2.5 px-1 rounded-xl text-[11px] leading-tight shadow-sm transition">
+        <button onclick="markBinNoChange()" class="bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white font-extrabold py-2 px-1 rounded-xl text-[11px] leading-tight shadow-xs transition">
           NO CHANGE<br><span class="text-[9px] font-semibold text-blue-100">(0 Sold &rarr;)</span>
         </button>
-        <button onclick="openNewPackModal()" class="bg-purple-600 hover:bg-purple-500 active:bg-purple-700 text-white font-extrabold py-2.5 px-1 rounded-xl text-[11px] leading-tight shadow-sm transition">
+        <button onclick="openNewPackModal()" class="bg-purple-600 hover:bg-purple-500 active:bg-purple-700 text-white font-extrabold py-2 px-1 rounded-xl text-[11px] leading-tight shadow-xs transition">
           + NEW PACK<br><span class="text-[9px] font-semibold text-purple-100">(Mid-Shift)</span>
         </button>
-        <button onclick="markBinSoldOut()" class="bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-slate-950 font-black py-2.5 px-1 rounded-xl text-[11px] leading-tight shadow-sm transition">
+        <button onclick="markBinSoldOut()" class="bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-slate-950 font-black py-2 px-1 rounded-xl text-[11px] leading-tight shadow-xs transition">
           SOLD OUT<br><span class="text-[9px] font-bold text-amber-950">(Through 000)</span>
         </button>
       </div>
 
       <!-- Light Tactile 10-Key Numeric Pad -->
       <div class="grid grid-cols-4 gap-1.5 font-mono">
-        <button onclick="kpPress('1')" class="bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-900 border border-slate-300 border-b-2 font-black text-xl py-2.5 rounded-xl shadow-sm">1</button>
-        <button onclick="kpPress('2')" class="bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-900 border border-slate-300 border-b-2 font-black text-xl py-2.5 rounded-xl shadow-sm">2</button>
-        <button onclick="kpPress('3')" class="bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-900 border border-slate-300 border-b-2 font-black text-xl py-2.5 rounded-xl shadow-sm">3</button>
-        <button onclick="kpBackspace()" class="bg-rose-50 hover:bg-rose-100 active:bg-rose-200 text-rose-700 border border-rose-300 border-b-2 font-extrabold text-xs py-2.5 rounded-xl shadow-sm">DEL</button>
+        <button onclick="kpPress('1')" class="bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-900 border border-slate-300 border-b-2 font-black text-xl py-2 rounded-xl shadow-xs">1</button>
+        <button onclick="kpPress('2')" class="bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-900 border border-slate-300 border-b-2 font-black text-xl py-2 rounded-xl shadow-xs">2</button>
+        <button onclick="kpPress('3')" class="bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-900 border border-slate-300 border-b-2 font-black text-xl py-2 rounded-xl shadow-xs">3</button>
+        <button onclick="kpBackspace()" class="bg-rose-50 hover:bg-rose-100 active:bg-rose-200 text-rose-700 border border-rose-300 border-b-2 font-extrabold text-xs py-2 rounded-xl shadow-xs">DEL</button>
 
-        <button onclick="kpPress('4')" class="bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-900 border border-slate-300 border-b-2 font-black text-xl py-2.5 rounded-xl shadow-sm">4</button>
-        <button onclick="kpPress('5')" class="bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-900 border border-slate-300 border-b-2 font-black text-xl py-2.5 rounded-xl shadow-sm">5</button>
-        <button onclick="kpPress('6')" class="bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-900 border border-slate-300 border-b-2 font-black text-xl py-2.5 rounded-xl shadow-sm">6</button>
-        <button onclick="markBinEmptySkip()" class="bg-slate-200 hover:bg-slate-300 active:bg-slate-400 text-slate-800 border border-slate-300 border-b-2 font-extrabold text-[10px] leading-tight py-2 rounded-xl shadow-sm">EMPTY<br>SLOT</button>
+        <button onclick="kpPress('4')" class="bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-900 border border-slate-300 border-b-2 font-black text-xl py-2 rounded-xl shadow-xs">4</button>
+        <button onclick="kpPress('5')" class="bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-900 border border-slate-300 border-b-2 font-black text-xl py-2 rounded-xl shadow-xs">5</button>
+        <button onclick="kpPress('6')" class="bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-900 border border-slate-300 border-b-2 font-black text-xl py-2 rounded-xl shadow-xs">6</button>
+        <button onclick="markBinEmptySkip()" class="bg-slate-200 hover:bg-slate-300 active:bg-slate-400 text-slate-800 border border-slate-300 border-b-2 font-extrabold text-[10px] leading-tight py-1.5 rounded-xl shadow-xs">EMPTY<br>SLOT</button>
 
-        <button onclick="kpPress('7')" class="bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-900 border border-slate-300 border-b-2 font-black text-xl py-2.5 rounded-xl shadow-sm">7</button>
-        <button onclick="kpPress('8')" class="bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-900 border border-slate-300 border-b-2 font-black text-xl py-2.5 rounded-xl shadow-sm">8</button>
-        <button onclick="kpPress('9')" class="bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-900 border border-slate-300 border-b-2 font-black text-xl py-2.5 rounded-xl shadow-sm">9</button>
-        <button onclick="kpCommitAndNext()" class="row-span-2 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white border-b-2 border-emerald-800 font-black text-sm rounded-xl shadow-sm flex flex-col items-center justify-center leading-tight">
+        <button onclick="kpPress('7')" class="bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-900 border border-slate-300 border-b-2 font-black text-xl py-2 rounded-xl shadow-xs">7</button>
+        <button onclick="kpPress('8')" class="bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-900 border border-slate-300 border-b-2 font-black text-xl py-2 rounded-xl shadow-xs">8</button>
+        <button onclick="kpPress('9')" class="bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-900 border border-slate-300 border-b-2 font-black text-xl py-2 rounded-xl shadow-xs">9</button>
+        <button onclick="kpCommitAndNext()" class="row-span-2 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white border-b-2 border-emerald-800 font-black text-sm rounded-xl shadow-xs flex flex-col items-center justify-center leading-tight">
           <span>NEXT</span>
           <span class="text-[11px] font-bold">SLOT &rarr;</span>
         </button>
 
-        <button onclick="kpClear()" class="bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-600 border border-slate-300 border-b-2 font-extrabold text-xs py-2.5 rounded-xl shadow-sm">CLR</button>
-        <button onclick="kpPress('0')" class="col-span-2 bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-900 border border-slate-300 border-b-2 font-black text-xl py-2.5 rounded-xl shadow-sm">0</button>
+        <button onclick="kpClear()" class="bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-600 border border-slate-300 border-b-2 font-extrabold text-xs py-2 rounded-xl shadow-xs">CLR</button>
+        <button onclick="kpPress('0')" class="col-span-2 bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-900 border border-slate-300 border-b-2 font-black text-xl py-2 rounded-xl shadow-xs">0</button>
       </div>
     </div>
   </div>
@@ -653,6 +641,7 @@
     let editOpenBuffer = '';
 
     let cloudPushTimer = null;
+    let isPushingToCloud = false;
 
     function toggleHelpGuide() {
       document.getElementById('helpGuideBanner').classList.toggle('hidden');
@@ -663,10 +652,10 @@
       const btn = document.getElementById('btnAutoAdvance');
       const stateSpan = document.getElementById('autoAdvanceState');
       if (autoAdvance3Digit) {
-        btn.className = "px-2 py-1.5 rounded-xl border text-[10px] font-extrabold leading-tight text-center transition bg-emerald-50 border-emerald-400 text-emerald-800";
+        btn.className = "px-2 py-1 rounded-xl border text-[10px] font-extrabold leading-tight text-center transition bg-emerald-50 border-emerald-400 text-emerald-800";
         stateSpan.innerText = "3-Digit ON";
       } else {
-        btn.className = "px-2 py-1.5 rounded-xl border text-[10px] font-extrabold leading-tight text-center transition bg-slate-100 border-slate-300 text-slate-600";
+        btn.className = "px-2 py-1 rounded-xl border text-[10px] font-extrabold leading-tight text-center transition bg-slate-100 border-slate-300 text-slate-600";
         stateSpan.innerText = "Manual";
       }
     }
@@ -732,21 +721,21 @@
       return prior + Math.max(0, bin.open - bin.close);
     }
 
-    // Check if local bins already have non-zero opening numbers entered on this device
     function hasLocalData(binArray) {
       if (!Array.isArray(binArray) || binArray.length !== TOTAL_SLOTS) return false;
       return binArray.some(b => (Number(b.open) > 0) || b.scanned || (b.close !== null) || (Number(b.priorPackSold) > 0));
     }
 
     // ========================================================
-    // REAL-TIME CLOUD SYNC (GET + POST LIVE STATE)
+    // AUTOMATIC REAL-TIME SYNC (ZERO MANUAL SYNC BUTTON)
     // ========================================================
     function pushLiveStateToCloud() {
       if (isEditingPreviousShift) return;
+      isPushingToCloud = true;
       const date = document.getElementById('shiftDate').value;
       const cashier = document.getElementById('employeeSelect').value;
 
-      document.getElementById('headerSub').innerText = "Saving to Live Sheet...";
+      document.getElementById('headerSub').innerText = "Saving...";
 
       const payload = {
         action: "save_live_state",
@@ -766,7 +755,9 @@
         const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         document.getElementById('headerSub').innerText = `Live Synced • ${nowTime}`;
       }).catch(() => {
-        document.getElementById('headerSub').innerText = "Saved locally (Offline)";
+        document.getElementById('headerSub').innerText = "Saved locally";
+      }).finally(() => {
+        setTimeout(() => { isPushingToCloud = false; }, 1200);
       });
     }
 
@@ -774,15 +765,17 @@
       if (cloudPushTimer) clearTimeout(cloudPushTimer);
       cloudPushTimer = setTimeout(() => {
         pushLiveStateToCloud();
-      }, 900);
+      }, 600);
     }
 
-    async function pullLiveStateFromCloud(isManualRefresh = false) {
-      if (isEditingPreviousShift) return;
+    async function pullLiveStateFromCloud(isBackgroundPoll = false) {
+      // Do not overwrite while user is typing digits, editing a modal, or pushing local changes
+      if (isEditingPreviousShift || isPushingToCloud || kpBuffer !== "") return;
+      if (!document.getElementById('newPackModal').classList.contains('hidden')) return;
+      if (!document.getElementById('manualEditModal').classList.contains('hidden')) return;
+
       const sub = document.getElementById('headerSub');
-      const syncIcon = document.getElementById('syncIcon');
-      if (syncIcon) syncIcon.classList.add('animate-spin');
-      sub.innerText = "Syncing with Google Sheet...";
+      if (!isBackgroundPoll) sub.innerText = "Live Syncing...";
 
       try {
         const res = await fetch(`${GOOGLE_SHEET_WEBHOOK_URL}?t=${Date.now()}`, {
@@ -792,57 +785,51 @@
         const data = await res.json();
 
         if (data && data.status === "ok" && Array.isArray(data.bins) && data.bins.length === TOTAL_SLOTS) {
-          // Cloud has valid live state -> load it onto this device!
-          bins = data.bins;
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(bins));
+          const incomingJson = JSON.stringify(data.bins);
+          const currentJson = JSON.stringify(bins);
 
-          if (data.date) {
-            document.getElementById('shiftDate').value = data.date;
-            updateDateDisplay();
-          }
-          if (data.shift) {
-            currentShift = Number(data.shift) || 1;
-            document.getElementById('shiftSelect').value = currentShift;
-          }
-          if (data.cashier && !isManualRefresh) {
-            const empSel = document.getElementById('employeeSelect');
-            if ([...empSel.options].some(o => o.value === data.cashier)) {
-              empSel.value = data.cashier;
+          if (incomingJson !== currentJson) {
+            bins = data.bins;
+            localStorage.setItem(STORAGE_KEY, incomingJson);
+
+            if (data.date) {
+              document.getElementById('shiftDate').value = data.date;
+              updateDateDisplay();
             }
-          }
+            if (data.shift) {
+              currentShift = Number(data.shift) || 1;
+              document.getElementById('shiftSelect').value = currentShift;
+            }
+            if (data.cashier && !isBackgroundPoll) {
+              const empSel = document.getElementById('employeeSelect');
+              if ([...empSel.options].some(o => o.value === data.cashier)) {
+                empSel.value = data.cashier;
+              }
+            }
 
-          const firstPending = bins.find(b => !b.scanned);
-          activeSlotNum = firstPending ? firstPending.slot : 1;
-          kpBuffer = "";
-          renderBins();
-          updateKeypadHeader();
+            if (!isBackgroundPoll) {
+              const firstPending = bins.find(b => !b.scanned);
+              activeSlotNum = firstPending ? firstPending.slot : 1;
+            }
+            renderBins();
+            updateKeypadHeader();
+          }
 
           const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
           sub.innerText = `Live Synced • ${nowTime}`;
         } else if (data && data.status === "empty") {
-          // Cloud Live_State is empty: if THIS device already has your manually entered Open numbers, upload them safely!
           if (hasLocalData(bins)) {
-            sub.innerText = "Uploading your numbers to Cloud...";
             pushLiveStateToCloud();
           } else {
-            sub.innerText = "62-Slot Shift Tracker • Ready";
+            sub.innerText = "Live Ready";
           }
-        } else {
-          sub.innerText = "62-Slot Shift Tracker • Local Ready";
         }
       } catch (err) {
-        // Fallback if Google Apps Script doGet isn't deployed yet
-        if (hasLocalData(bins)) {
-          pushLiveStateToCloud();
+        if (!isBackgroundPoll) {
+          if (hasLocalData(bins)) pushLiveStateToCloud();
+          sub.innerText = "Local Mode";
         }
-        sub.innerText = "Local Mode (Update Apps Script for multi-device sync)";
-      } finally {
-        if (syncIcon) syncIcon.classList.remove('animate-spin');
       }
-    }
-
-    function manualCloudRefresh() {
-      pullLiveStateFromCloud(true);
     }
 
     function initApp() {
@@ -850,7 +837,6 @@
       const savedEmp = localStorage.getItem('roys_lottery_employee');
       if (savedEmp) document.getElementById('employeeSelect').value = savedEmp;
 
-      // Load local storage first so nothing entered on this device is ever lost
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
         try {
@@ -872,8 +858,22 @@
       renderBins();
       updateKeypadHeader();
 
-      // Pull shared Live_State from Google Sheet (or seed it if empty)
+      // Immediate pull on load
       pullLiveStateFromCloud(false);
+
+      // Auto-sync whenever cashier switches back to this browser tab / phone screen
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") {
+          pullLiveStateFromCloud(true);
+        }
+      });
+
+      // Quiet background poll every 10 seconds when tab is visible
+      setInterval(() => {
+        if (document.visibilityState === "visible") {
+          pullLiveStateFromCloud(true);
+        }
+      }, 10000);
     }
 
     function generateSlots() {
@@ -911,10 +911,10 @@
       if (isEditingPreviousShift) {
         btnRecall.classList.add('hidden');
         banner.classList.remove('hidden');
-        btnSave.innerHTML = 'Update &amp;<br><span class="text-emerald-100 font-bold">Roll Forward</span>';
+        btnSave.innerHTML = 'Update &amp; Roll';
       } else {
         banner.classList.add('hidden');
-        btnSave.innerHTML = 'Save Shift &amp;<br><span class="text-emerald-100 font-bold">Roll Forward</span>';
+        btnSave.innerHTML = 'Save &amp; Roll Shift';
         if (backupRaw) {
           btnRecall.classList.remove('hidden');
         } else {
@@ -1031,19 +1031,19 @@
         const openDisplayVal = (bin.empty && bin.open === 0 && !bin.soldOut) ? '--' : padTicket3(bin.open);
 
         card.innerHTML = `
-          <div class="flex items-center justify-between px-2.5 py-2 border-b ${isSelected ? 'bg-blue-100/70 border-blue-300' : headerTint}">
+          <div class="flex items-center justify-between px-2.5 py-1.5 border-b ${isSelected ? 'bg-blue-100/70 border-blue-300' : headerTint}">
             <div class="flex items-center gap-1.5">
               <span class="font-black text-slate-900 text-sm">#${bin.slot}</span>
               ${bin.soldOut ? '<span class="text-[9px] bg-amber-400 text-slate-950 px-1.5 py-0.5 rounded font-black uppercase">Out</span>' : (bin.empty ? '<span class="text-[9px] bg-slate-500 text-white px-1.5 py-0.5 rounded font-bold uppercase">Empty</span>' : '')}
               ${Number(bin.priorPackSold || 0) > 0 ? `<span class="text-[9px] bg-purple-600 text-white px-1.5 py-0.5 rounded font-bold">+${bin.priorPackSold}</span>` : ''}
             </div>
             <select onchange="updateBinPrice(${idx}, Number(this.value))" 
-                    class="font-extrabold px-2 py-0.5 rounded-lg text-xs border ${priceBadgeClasses} focus:outline-none cursor-pointer">
+                    class="font-extrabold px-1.5 py-0.5 rounded-lg text-xs border ${priceBadgeClasses} focus:outline-none cursor-pointer">
               ${[1, 2, 5, 10, 20, 30, 50].map(p => `<option value="${p}" class="bg-white text-slate-900" ${bin.price === p ? 'selected' : ''}>$${p}</option>`).join('')}
             </select>
           </div>
 
-          <div class="p-2.5">
+          <div class="p-2">
             <div class="grid grid-cols-2 gap-1.5 text-xs font-mono">
               <div data-editopen="1" onclick="openEditOpenModalForSlot(${bin.slot})" class="bg-slate-50 hover:bg-blue-50 p-1.5 rounded-xl border border-slate-200 text-center" title="Tap to edit Open # on App Keypad">
                 <span data-editopen="1" class="text-[9px] text-slate-400 font-extrabold block uppercase">Open ✎</span>
@@ -1055,7 +1055,7 @@
               </div>
             </div>
 
-            <div class="mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between text-xs">
+            <div class="mt-1.5 pt-1 border-t border-slate-100 flex items-center justify-between text-xs">
               <span class="text-slate-500 font-bold text-[11px]">${sold} sold</span>
               <span class="font-black ${binAmount > 0 ? 'text-emerald-600' : 'text-slate-400'}">$${binAmount.toFixed(2)}</span>
             </div>
@@ -1066,7 +1066,7 @@
 
       document.getElementById('scannedCount').innerText = `${scannedTotal} / ${TOTAL_SLOTS}`;
       document.getElementById('shiftTotalMoney').innerText = `$${totalMoney.toFixed(2)}`;
-      document.getElementById('shiftTotalTickets').innerText = `${totalTickets} tickets sold (${TOTAL_SLOTS} slots)`;
+      document.getElementById('shiftTotalTickets').innerText = `${totalTickets} tickets sold`;
       document.getElementById('gunActiveSlotLabel').innerText = activeSlotNum;
     }
 
@@ -1081,7 +1081,7 @@
       let formattedDate = rawDate;
       if (rawDate && rawDate.includes('-')) {
         const [y, m, d] = rawDate.split('-');
-        formattedDate = `${m}-${d}-${y} (${day})`;
+        formattedDate = `${m}-${d}-${y} ${day}`;
       }
 
       const shiftSelect = document.getElementById('shiftSelect');
@@ -1375,10 +1375,10 @@
       const drawer = document.getElementById('rapidKeypadDrawer');
       if (keypadVisible) {
         drawer.classList.remove('translate-y-full');
-        document.body.classList.add('pb-[360px]');
+        document.body.classList.add('pb-[350px]');
       } else {
         drawer.classList.add('translate-y-full');
-        document.body.classList.remove('pb-[360px]');
+        document.body.classList.remove('pb-[350px]');
       }
     }
 
@@ -1402,15 +1402,15 @@
       document.getElementById('kpSlotLabel').innerText = `SLOT #${bin.slot}`;
       
       const badge = document.getElementById('kpPriceBadge');
-      badge.innerText = `$${bin.price} Ticket`;
-      badge.className = `text-[11px] font-extrabold px-2 py-0.5 rounded-lg border ${getPriceColorClasses(bin.price)}`;
+      badge.innerText = `$${bin.price}`;
+      badge.className = `text-[10px] font-extrabold px-1.5 py-0.5 rounded-md border ${getPriceColorClasses(bin.price)}`;
 
       const openText = (bin.empty && bin.open === 0 && !bin.soldOut) ? 'Empty' : padTicket3(bin.open);
       document.getElementById('kpOpenLabel').innerText = `Open: ${openText}`;
 
       const midBadge = document.getElementById('kpMidPackBadge');
       if (Number(bin.priorPackSold || 0) > 0) {
-        midBadge.innerText = `+${bin.priorPackSold} prev pack`;
+        midBadge.innerText = `+${bin.priorPackSold} prev`;
         midBadge.classList.remove('hidden');
       } else {
         midBadge.classList.add('hidden');
@@ -1477,9 +1477,6 @@
       moveActiveSlot(1);
     }
 
-    // SAFE NEXT SLOT BEHAVIOR:
-    // - If digits are typed in kpBuffer -> save Close #, mark Checked, and advance.
-    // - If kpBuffer is blank (---) -> simply move to next slot WITHOUT saving 0 sold or marking Checked!
     function kpCommitAndNext() {
       unlockAudio();
       const bin = bins.find(b => b.slot === activeSlotNum);
@@ -1503,7 +1500,6 @@
         kpBuffer = "";
         saveBins(true);
       } else {
-        // Nothing typed: just move to the next slot without touching Close # or Checked status
         kpBuffer = "";
       }
 
@@ -1870,11 +1866,11 @@
     function toggleGunMode(forceState) {
       gunModeActive = (typeof forceState === 'boolean') ? forceState : !gunModeActive;
       const banner = document.getElementById('gunModeBanner');
-      const headerBtn = document.getElementById('btnHeaderGun');
+      const headerBtn = document.getElementById('btnHeaderScan');
 
       if (gunModeActive) {
         banner.classList.remove('hidden');
-        headerBtn.className = "bg-indigo-600 text-white border border-indigo-700 font-extrabold px-2.5 sm:px-3 py-2 rounded-xl text-xs shadow-sm active:scale-95 transition flex items-center gap-1";
+        headerBtn.className = "bg-indigo-600 text-white font-extrabold px-2.5 sm:px-3 py-1.5 rounded-xl text-xs shadow-xs active:scale-95 transition flex items-center gap-1";
         document.getElementById('gunActiveSlotLabel').innerText = activeSlotNum;
         setTimeout(() => {
           const inp = document.getElementById('hardwareScannerInput');
@@ -1882,7 +1878,7 @@
         }, 80);
       } else {
         banner.classList.add('hidden');
-        headerBtn.className = "bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-bold px-2.5 sm:px-3 py-2 rounded-xl text-xs shadow-sm active:scale-95 transition flex items-center gap-1";
+        headerBtn.className = "bg-blue-600 hover:bg-blue-500 active:scale-95 text-white font-extrabold px-2.5 sm:px-3 py-1.5 rounded-xl text-xs shadow-xs transition flex items-center gap-1";
       }
     }
 
@@ -1899,7 +1895,7 @@
           kpBuffer = String(ticketNum);
           kpCommitAndNext();
           document.getElementById('gunActiveSlotLabel').innerText = activeSlotNum;
-          document.getElementById('lastScanBadge').innerText = `Gun Scanned Ticket #${padTicket3(ticketNum)}`;
+          document.getElementById('lastScanBadge').innerText = `Gun Scanned #${padTicket3(ticketNum)}`;
         }
       }
     }
@@ -1926,9 +1922,9 @@
         const btn = document.getElementById(`btnFilter${f.charAt(0).toUpperCase() + f.slice(1)}`);
         if (btn) {
           if (f === type) {
-            btn.className = "px-3.5 py-1.5 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-sm transition";
+            btn.className = "px-3 py-1 rounded-lg text-[11px] font-extrabold bg-white text-slate-900 shadow-xs transition";
           } else {
-            btn.className = "px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition";
+            btn.className = "px-3 py-1 rounded-lg text-[11px] font-bold text-slate-600 hover:text-slate-900 transition";
           }
         }
       });
@@ -1990,7 +1986,7 @@
         await executeShareVectorPdf();
       }
 
-      document.getElementById('headerSub').innerText = "Syncing to Google Sheets...";
+      document.getElementById('headerSub').innerText = "Syncing Shift...";
 
       const shiftSnapshot = {
         date: date,
@@ -2001,7 +1997,6 @@
       };
       localStorage.setItem(LAST_SHIFT_BACKUP_KEY, JSON.stringify(shiftSnapshot));
 
-      // Compute rolled-forward bins first so we can also sync them to Live_State
       const currentShiftBinsSnapshot = bins.map(b => ({
         slot: b.slot,
         name: `Slot #${b.slot}`,
@@ -2035,15 +2030,19 @@
         rolledBins: bins
       };
 
+      isPushingToCloud = true;
       fetch(GOOGLE_SHEET_WEBHOOK_URL, {
         method: "POST",
         mode: "no-cors",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
       }).then(() => {
-        document.getElementById('headerSub').innerText = "Synced to Google Sheet";
+        const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        document.getElementById('headerSub').innerText = `Live Synced • ${nowTime}`;
       }).catch(err => {
         console.error("Sheet Sync Warning:", err);
+      }).finally(() => {
+        setTimeout(() => { isPushingToCloud = false; }, 1500);
       });
 
       const wasEditing = isEditingPreviousShift;
@@ -2067,8 +2066,8 @@
       if (!picker.value) picker.value = new Date().toISOString().split('T')[0];
       const parts = picker.value.split('-');
       const d = new Date(parts[0], parts[1] - 1, parts[2]);
-      const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-      document.getElementById('dayLabel').innerText = days[d.getDay()];
+      const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      document.getElementById('dayLabel').innerText = `(${days[d.getDay()]})`;
     }
 
     function changeShift(val) {
