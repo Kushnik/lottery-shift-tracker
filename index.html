@@ -2144,7 +2144,10 @@
         price: b.price,
         open: b.open,
         close: b.close !== null ? b.close : b.open,
-        sold: calculateBinSold(b)
+        sold: calculateBinSold(b),
+        empty: Boolean(b.empty),
+        soldOut: Boolean(b.soldOut),
+        priorPackSold: Number(b.priorPackSold || 0)
       }));
 
       bins.forEach(b => {
