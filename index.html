@@ -755,6 +755,20 @@
       }
     }
 
+    // Repair any slot where open > 0 or close !== null (and not soldOut) that was accidentally flagged empty
+    function sanitizeBinsState(arr) {
+      if (!Array.isArray(arr)) return generateSlots();
+      return arr.map(b => {
+        const copy = Object.assign({}, b);
+        if (copy.empty && !copy.soldOut) {
+          if (Number(copy.open) > 0 || copy.close !== null || Number(copy.priorPackSold || 0) > 0) {
+            copy.empty = false;
+          }
+        }
+        return copy;
+      });
+    }
+
     function calculateBinSold(bin) {
       const prior = Number(bin.priorPackSold || 0);
       if (bin.empty && !bin.soldOut) return prior;
@@ -831,9 +845,11 @@
           const incomingJson = JSON.stringify(data.bins);
           const currentJson = JSON.stringify(bins);
 
-          if (incomingJson !== currentJson) {
-            bins = data.bins;
-            localStorage.setItem(STORAGE_KEY, incomingJson);
+          const sanitizedIncoming = sanitizeBinsState(data.bins);
+          const sanitizedJson = JSON.stringify(sanitizedIncoming);
+          if (sanitizedJson !== currentJson) {
+            bins = sanitizedIncoming;
+            localStorage.setItem(STORAGE_KEY, sanitizedJson);
 
             if (data.date) {
               document.getElementById('shiftDate').value = data.date;
@@ -883,7 +899,7 @@
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
         try {
-          bins = JSON.parse(saved);
+          bins = sanitizeBinsState(JSON.parse(saved));
           if (bins.length !== TOTAL_SLOTS) {
             bins = generateSlots();
           }
@@ -1578,12 +1594,14 @@
       const bin = bins.find(b => b.slot === activeSlotNum);
       if (!bin) return;
 
-      bin.close = bin.open;
-      bin.scanned = true;
-      bin.soldOut = false;
-      if (bin.open === 0 && Number(bin.priorPackSold || 0) === 0) {
-        bin.empty = true;
+      // If slot is already marked EMPTY, keep it empty (0 sold); otherwise copy Open -> Close without marking empty
+      if (bin.empty && !bin.soldOut) {
+        bin.close = null;
+        bin.scanned = true;
       } else {
+        bin.close = bin.open;
+        bin.scanned = true;
+        bin.soldOut = false;
         bin.empty = false;
       }
       kpBuffer = "";
@@ -1719,7 +1737,8 @@
       if (bin) {
         const val = parseInt(editOpenBuffer || '0', 10);
         bin.open = isNaN(val) ? 0 : val;
-        if (bin.open > 0) bin.empty = false;
+        bin.empty = false;
+        bin.soldOut = false;
         saveBins(true);
         updateKeypadHeader();
       }
@@ -2136,6 +2155,7 @@
         }
         b.close = null;
         b.scanned = false;
+        b.empty = false;
         b.soldOut = false;
         b.priorPackSold = 0;
       });
@@ -2206,4 +2226,3 @@
   </script>
 </body>
 </html>
-Analyzing
