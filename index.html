@@ -216,7 +216,7 @@
           <p class="font-extrabold text-slate-900 text-[11px] uppercase tracking-wider">Part 2: What Each Button Does</p>
           <ul class="space-y-1 text-[11px] leading-snug">
             <li><span class="inline-block bg-blue-600 text-white font-bold px-1.5 py-0.5 rounded text-[10px]">NO CHANGE (0 Sold &rarr;)</span> Copies <strong>Open #</strong> to <strong>Close #</strong> (0 sold), marks the slot checked, and jumps to the next slot in 1 tap.</li>
-            <li><span class="inline-block bg-purple-600 text-white font-bold px-1.5 py-0.5 rounded text-[10px]">+ NEW PACK (Mid-Shift)</span> Use when a pack runs out and you load a new pack during your shift. Pick the new pack's top ticket # (<code>099</code>, <code>059</code>, <code>029</code>, or <code>019</code>) and the app adds the old pack's sold tickets automatically.</li>
+            <li><span class="inline-block bg-purple-600 text-white font-bold px-1.5 py-0.5 rounded text-[10px]">+ NEW PACK (Mid-Shift)</span> Use when a pack runs out and you load a new pack during your shift. Type the new pack's 3-digit top ticket # and the app adds the old pack's sold tickets automatically.</li>
             <li><span class="inline-block bg-amber-500 text-slate-950 font-bold px-1.5 py-0.5 rounded text-[10px]">SOLD OUT (Through 000)</span> Use when a pack sells completely down through ticket <code>000</code> and the slot is now empty.</li>
             <li><span class="inline-block bg-red-800 text-white font-bold px-1.5 py-0.5 rounded text-[10px]">EMPTY SLOT</span> Frames the slot in red and marks it <strong>EMPTY</strong> in dark red (0 sold) so empty bins stand out clearly.</li>
             <li><span class="inline-block bg-emerald-600 text-white font-bold px-1.5 py-0.5 rounded text-[10px]">NEXT SLOT &rarr;</span> Saves a 1- or 2-digit number if typed; if <code>CLOSE #</code> is blank (<code>---</code>), skips to the next slot <em>without</em> marking it checked.</li>
@@ -498,21 +498,7 @@
       </div>
 
       <div>
-        <label class="block text-xs font-extrabold text-slate-700 mb-1.5">1. Tap Michigan Lottery New Pack Starting # (Top Ticket):</label>
-        <div class="grid grid-cols-4 gap-2 mb-2.5">
-          <button type="button" onclick="setNewPackStart(99)" class="py-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-purple-50 hover:border-purple-400 font-mono font-black text-xs text-slate-900">
-            099<span class="block text-[9px] font-sans text-slate-500">$1 / $2</span>
-          </button>
-          <button type="button" onclick="setNewPackStart(59)" class="py-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-purple-50 hover:border-purple-400 font-mono font-black text-xs text-slate-900">
-            059<span class="block text-[9px] font-sans text-slate-500">$5 Pack</span>
-          </button>
-          <button type="button" onclick="setNewPackStart(29)" class="py-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-purple-50 hover:border-purple-400 font-mono font-black text-xs text-slate-900">
-            029<span class="block text-[9px] font-sans text-slate-500">$10 / $20</span>
-          </button>
-          <button type="button" onclick="setNewPackStart(19)" class="py-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-purple-50 hover:border-purple-400 font-mono font-black text-xs text-slate-900">
-            019<span class="block text-[9px] font-sans text-slate-500">$30 / $50</span>
-          </button>
-        </div>
+        <label class="block text-xs font-extrabold text-slate-700 mb-1.5">Enter New Pack Starting # (Top Ticket):</label>
 
         <div class="grid grid-cols-2 gap-2.5 mb-2.5">
           <div onclick="setModalTargetField('npStart')" id="boxNpStart" class="bg-purple-50 border-2 border-purple-500 rounded-xl p-2 text-center cursor-pointer">
@@ -1762,12 +1748,7 @@
         note.innerText = `Slot was empty — loading fresh pack into Slot #${bin.slot}.`;
       }
 
-      let defaultTop = 99;
-      if (bin.price === 5) defaultTop = 59;
-      else if (bin.price === 10 || bin.price === 20) defaultTop = 29;
-      else if (bin.price === 30 || bin.price === 50) defaultTop = 19;
-
-      npStartBuffer = padTicket3(defaultTop);
+      npStartBuffer = '';
       npCloseBuffer = '';
       setModalTargetField('npStart');
       updateNewPackDisplays();
@@ -1806,6 +1787,11 @@
       if (npTargetField === 'npStart') {
         if (npStartBuffer.length >= 3) npStartBuffer = '';
         npStartBuffer += d;
+        updateNewPackDisplays();
+        if (npStartBuffer.length === 3) {
+          setModalTargetField('npClose');
+        }
+        return;
       } else {
         if (npCloseBuffer.length >= 3) return;
         npCloseBuffer += d;
@@ -2229,4 +2215,3 @@
   </script>
 </body>
 </html>
-Displaying Lottery_index_v13.html.
