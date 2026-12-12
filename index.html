@@ -1304,13 +1304,13 @@
             ? '-'
             : padTicket3(bin.open);
 
-          let endStr = '-';
+          let endStr = '';
           if (bin.soldOut) endStr = 'OUT';
           else if (isPureEmpty && Number(bin.priorPackSold || 0) === 0) endStr = 'EMPTY';
           else if (bin.close !== null) endStr = padTicket3(bin.close);
 
-          const diffStr = sold > 0 ? String(sold) : '-';
-          const totStr = amount > 0 ? `$${amount.toFixed(0)}` : '-';
+          const diffStr = sold > 0 ? String(sold) : '';
+          const totStr = amount > 0 ? `$${amount.toFixed(0)}` : '';
 
           const vals = [String(bin.slot), `$${bin.price}`, startStr, endStr, diffStr, totStr];
           doc.setFontSize(8.2);
@@ -1426,7 +1426,7 @@
           ? '—'
           : padTicket3(bin.open);
 
-        let endStr = '—';
+        let endStr = '';
         if (bin.soldOut) {
           endStr = 'OUT (000)';
         } else if (isPureEmpty && Number(bin.priorPackSold || 0) === 0) {
@@ -1435,8 +1435,8 @@
           endStr = padTicket3(bin.close);
         }
 
-        const diffStr = sold > 0 ? sold : '—';
-        const totStr = amount > 0 ? `$${amount.toFixed(0)}` : '—';
+        const diffStr = sold > 0 ? sold : '';
+        const totStr = amount > 0 ? `$${amount.toFixed(0)}` : '';
         const rowClass = sold > 0 ? 'has-sales' : '';
 
         html += `
@@ -2229,3 +2229,4 @@
   </script>
 </body>
 </html>
+Displaying Lottery_index_v13.html.
