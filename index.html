@@ -2552,6 +2552,7 @@
         cashier: cashier,
         bins: JSON.parse(JSON.stringify(bins))
       };
+      const previousBackup = JSON.parse(localStorage.getItem(LAST_SHIFT_BACKUP_KEY) || 'null');
       localStorage.setItem(LAST_SHIFT_BACKUP_KEY, JSON.stringify(shiftSnapshot));
 
       const currentShiftBinsSnapshot = bins.map(b => ({
@@ -2613,7 +2614,8 @@
               const correctedOpen = prevCorrected.close !== null ? Number(prevCorrected.close) : Number(prevCorrected.open);
               if (hasMidShiftPack) {
                 // Adjust old pack sold count by the delta between correctedOpen and the old Open # (e.g. 43 + (41 - 42) = 42)
-                const oldStart = Number(curBin.open);
+                const before = (previousBackup && Array.isArray(previousBackup.bins)) ? previousBackup.bins[idx] : null;
+                const oldStart = before ? Number(before.close !== null ? before.close : before.open) : Number(curBin.open);
                 nextBin.priorPackSold = Math.max(0, Number(nextBin.priorPackSold) + (correctedOpen - oldStart));
               } else if (curMarkedEmpty) {
                 // Keep current shift's explicit EMPTY mark intact, just update its underlying Open #
