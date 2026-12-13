@@ -317,7 +317,7 @@
       </div>
     </div>
 
-    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:14px;">
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px;">
       <div>
         <table class="print-table">
           <thead>
@@ -1255,16 +1255,18 @@
       doc.line(24, 49, 588, 49);
 
       function drawHalfTable(startX, slotSlice) {
-        const colWidths = [28, 34, 44, 48, 36, 48];
+        // Expanded columns: 32 + 40 + 52 + 56 + 42 + 56 = 278pt per table (only 8pt center gap!)
+        const colWidths = [32, 40, 52, 56, 42, 56];
+        const tableW = 278;
         const headers = ["NUM", "VALUE", "START", "END", "DIFF", "TOTAL"];
         const startY = 58;
         const rowH = 19.6;
 
         let curX = startX;
         doc.setFillColor(30, 41, 59);
-        doc.rect(startX, startY, 238, rowH, 'F');
+        doc.rect(startX, startY, tableW, rowH, 'F');
         doc.setFont("helvetica", "bold");
-        doc.setFontSize(7.5);
+        doc.setFontSize(7.8);
         doc.setTextColor(255, 255, 255);
 
         headers.forEach((h, i) => {
@@ -1285,13 +1287,13 @@
 
           if (sold > 0) {
             doc.setFillColor(236, 253, 245);
-            doc.rect(startX, y, 238, rowH, 'F');
+            doc.rect(startX, y, tableW, rowH, 'F');
           } else if (isPureEmpty) {
             doc.setFillColor(254, 242, 242);
-            doc.rect(startX, y, 238, rowH, 'F');
+            doc.rect(startX, y, tableW, rowH, 'F');
           } else if (rowIdx % 2 === 1) {
             doc.setFillColor(248, 250, 252);
-            doc.rect(startX, y, 238, rowH, 'F');
+            doc.rect(startX, y, tableW, rowH, 'F');
           }
 
           doc.setDrawColor(203, 213, 225);
@@ -1315,7 +1317,7 @@
           const totStr = amount > 0 ? `$${amount.toFixed(0)}` : '';
 
           const vals = [String(bin.slot), `$${bin.price}`, startStr, endStr, diffStr, totStr];
-          doc.setFontSize(8.2);
+          doc.setFontSize(8.5);
 
           let txtX = startX;
           vals.forEach((v, cIdx) => {
@@ -1333,26 +1335,30 @@
         });
 
         const subY = startY + rowH * (slotSlice.length + 1);
+        const labelW = colWidths[0] + colWidths[1] + colWidths[2] + colWidths[3]; // 180pt
+        const diffW = colWidths[4]; // 42pt
+        const totW = colWidths[5];  // 56pt
+
         doc.setFillColor(226, 232, 240);
-        doc.rect(startX, subY, 238, rowH, 'F');
+        doc.rect(startX, subY, tableW, rowH, 'F');
         doc.setDrawColor(51, 65, 85);
         doc.setLineWidth(0.8);
-        doc.rect(startX, subY, 154, rowH, 'S');
-        doc.rect(startX + 154, subY, 36, rowH, 'S');
-        doc.rect(startX + 190, subY, 48, rowH, 'S');
+        doc.rect(startX, subY, labelW, rowH, 'S');
+        doc.rect(startX + labelW, subY, diffW, rowH, 'S');
+        doc.rect(startX + labelW + diffW, subY, totW, rowH, 'S');
 
         doc.setFont("helvetica", "bold");
-        doc.setFontSize(7.8);
+        doc.setFontSize(8.2);
         doc.setTextColor(15, 23, 42);
-        doc.text("SECTION SUBTOTAL:", startX + 148, subY + 13, { align: 'right' });
-        doc.text(String(subTickets), startX + 154 + 18, subY + 13, { align: 'center' });
-        doc.text(`$${subAmount.toFixed(2)}`, startX + 190 + 24, subY + 13, { align: 'center' });
+        doc.text("SECTION SUBTOTAL:", startX + labelW - 6, subY + 13, { align: 'right' });
+        doc.text(String(subTickets), startX + labelW + diffW / 2, subY + 13, { align: 'center' });
+        doc.text(`$${subAmount.toFixed(2)}`, startX + labelW + diffW + totW / 2, subY + 13, { align: 'center' });
 
         return { subTickets, subAmount, bottomY: subY + rowH };
       }
 
       const leftRes = drawHalfTable(24, bins.slice(0, 31));
-      const rightRes = drawHalfTable(350, bins.slice(31, 62));
+      const rightRes = drawHalfTable(310, bins.slice(31, 62));
 
       const footerY = leftRes.bottomY + 14;
       doc.setFillColor(241, 245, 249);
