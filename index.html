@@ -142,6 +142,10 @@
             <span>📄</span>
             <span>PDF</span>
           </button>
+          <!-- One-Tap Undo Last Action Button -->
+          <button onclick="undoLastAction()" id="btnUndoAction" disabled class="bg-amber-100 hover:bg-amber-200 disabled:opacity-40 disabled:pointer-events-none text-amber-950 border border-amber-300 active:scale-95 font-extrabold px-2.5 py-1.5 rounded-xl text-xs shadow-xs transition" title="Undo last slot action">
+            ↶ Undo
+          </button>
           <!-- Keypad Toggle -->
           <button onclick="toggleKeypad()" id="btnToggleKeypad" class="bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-extrabold px-2.5 sm:px-3 py-1.5 rounded-xl text-xs shadow-xs transition">
             Keypad
@@ -226,6 +230,7 @@
             <li><span class="inline-block bg-rose-100 text-rose-700 font-bold px-1.5 py-0.5 rounded text-[10px]">DEL / CLR</span> <strong>DEL</strong> erases the last digit typed; <strong>CLR</strong> resets the active slot's Close entry.</li>
             <li><span class="inline-block bg-blue-600 text-white font-bold px-1.5 py-0.5 rounded text-[10px]">📷 Scan</span> Opens the Michigan Lottery barcode scanner (Phone Camera or USB/Bluetooth handheld scanner).</li>
             <li><span class="inline-block bg-indigo-600 text-white font-bold px-1.5 py-0.5 rounded text-[10px]">📄 PDF</span> Opens the 1-page shift report so you can <strong>Share PDF</strong> (WhatsApp/Text/Email) or <strong>Print</strong>.</li>
+            <li><span class="inline-block bg-amber-100 border border-amber-300 text-amber-950 font-bold px-1.5 py-0.5 rounded text-[10px]">↶ Undo</span> Reverses your last entry or button tap immediately (up to 25 steps).</li>
             <li><span class="inline-block bg-amber-100 border border-amber-400 text-amber-950 font-bold px-1.5 py-0.5 rounded text-[10px]">Recall</span> Appears after closing a shift—lets you reopen the just-closed shift if a customer buys a ticket right after you closed it.</li>
           </ul>
         </div>
@@ -627,11 +632,13 @@
     </div>
   </div>
 
-  <script>
+    <script>
     const GOOGLE_SHEET_WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbz-LOpBatFlViqL_Jmuolou6kLOBAOg5TqElU9W4kUU-Sdi_Gd6m_CgBjh_Y6tHB-JP/exec";
     const TOTAL_SLOTS = 62;
     const STORAGE_KEY = "roys_lottery_bins_62_v4";
+    const META_STORAGE_KEY = "roys_lottery_meta_v4";
     const LAST_SHIFT_BACKUP_KEY = "roys_lottery_last_shift_v4";
+    const OFFLINE_QUEUE_KEY = "roys_lottery_offline_queue_v4";
 
     let bins = [];
     let currentShift = 1;
@@ -642,34 +649,110 @@
     let kpBuffer = "";
     let keypadVisible = true;
     let autoAdvance3Digit = true;
+    let autoAdvanceTimer = null;
     let isEditingPreviousShift = false;
-    let stashedCurrentBins = null;
+    let stashedCurrentShift = null;
+
+    // Undo History Stack (up to 25 states)
+    let undoStack = [];
+    const MAX_UNDO_STEPS = 25;
+
+    // Monotonic local state version & timestamp to prevent stale cloud overwrites
+    let localStateUpdatedAt = 0;
+    let localStateRevision = 0;
 
     let html5QrScanner = null;
     let isCameraRunning = false;
     let gunModeActive = false;
 
-    // 3-Second Duplicate-Barcode Cooldown State
+    // Camera & Gun Duplicate-Scan Protection
     let lastScannedBarcode = "";
     let lastScannedTimestamp = 0;
+    let cameraAwaitingClearFrame = false;
 
     let npTargetField = 'npStart';
-    let npStartBuffer = '099';
+    let npStartBuffer = '';
     let npCloseBuffer = '';
     let editOpenBuffer = '';
 
     let cloudPushTimer = null;
     let isPushingToCloud = false;
+    let isFlushingQueue = false;
 
-    function isDuplicateScan(rawBarcode) {
+    // ========================================================
+    // LOCAL TIME & REVISION HELPERS
+    // ========================================================
+    function getLocalTodayString() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function cancelPendingAutoAdvance() {
+      if (autoAdvanceTimer) {
+        clearTimeout(autoAdvanceTimer);
+        autoAdvanceTimer = null;
+      }
+    }
+
+    function pushUndoSnapshot(label) {
+      undoStack.push({
+        label: label || "Action",
+        bins: JSON.parse(JSON.stringify(bins)),
+        activeSlotNum: activeSlotNum
+      });
+      if (undoStack.length > MAX_UNDO_STEPS) {
+        undoStack.shift();
+      }
+      updateUndoButtonState();
+    }
+
+    function updateUndoButtonState() {
+      const btn = document.getElementById('btnUndoAction');
+      if (!btn) return;
+      btn.disabled = (undoStack.length === 0);
+      if (undoStack.length > 0) {
+        const last = undoStack[undoStack.length - 1];
+        btn.title = `Undo: ${last.label}`;
+      } else {
+        btn.title = "Nothing to undo";
+      }
+    }
+
+    function undoLastAction() {
+      cancelPendingAutoAdvance();
+      if (undoStack.length === 0) return;
+      const prev = undoStack.pop();
+      bins = prev.bins;
+      activeSlotNum = prev.activeSlotNum;
+      kpBuffer = "";
+      updateUndoButtonState();
+      saveBins(true);
+      updateKeypadHeader();
+      const badge = document.getElementById('lastScanBadge');
+      if (badge) badge.innerText = `Undid: ${prev.label}`;
+    }
+
+    function isDuplicateScan(rawBarcode, isCamera = false) {
       const clean = String(rawBarcode || '').trim();
       if (!clean) return true;
       const now = Date.now();
-      if (clean === lastScannedBarcode && (now - lastScannedTimestamp) < 3000) {
-        return true;
+      if (isCamera) {
+        // For camera: block repeating the exact same barcode while held on the same ticket
+        // (until either a different ticket is scanned OR 6 seconds have passed)
+        if (clean === lastScannedBarcode && (cameraAwaitingClearFrame || (now - lastScannedTimestamp) < 6000)) {
+          return true;
+        }
+      } else {
+        if (clean === lastScannedBarcode && (now - lastScannedTimestamp) < 3000) {
+          return true;
+        }
       }
       lastScannedBarcode = clean;
       lastScannedTimestamp = now;
+      if (isCamera) cameraAwaitingClearFrame = true;
       return false;
     }
 
@@ -741,17 +824,21 @@
       }
     }
 
-    // Repair any slot where open > 0 or close !== null (and not soldOut) that was accidentally flagged empty
-    function sanitizeBinsState(arr) {
+    // Normalize bin fields safely WITHOUT stripping explicit EMPTY flags
+    function normalizeBinsArray(arr) {
       if (!Array.isArray(arr)) return generateSlots();
-      return arr.map(b => {
-        const copy = Object.assign({}, b);
-        if (copy.empty && !copy.soldOut) {
-          if (Number(copy.open) > 0 || copy.close !== null || Number(copy.priorPackSold || 0) > 0) {
-            copy.empty = false;
-          }
-        }
-        return copy;
+      return arr.map((b, idx) => {
+        const slotNum = Number(b.slot) || (idx + 1);
+        return {
+          slot: slotNum,
+          price: Number(b.price) || getDefaultSlotPrice(slotNum),
+          open: (b.open === null || b.open === undefined || isNaN(Number(b.open))) ? 0 : Number(b.open),
+          close: (b.close === null || b.close === undefined || isNaN(Number(b.close))) ? null : Number(b.close),
+          scanned: Boolean(b.scanned),
+          empty: Boolean(b.empty),
+          soldOut: Boolean(b.soldOut),
+          priorPackSold: Number(b.priorPackSold) || 0
+        };
       });
     }
 
@@ -760,49 +847,142 @@
       if (bin.empty && !bin.soldOut) return prior;
       if (bin.close === null) return prior;
       if (bin.soldOut) {
-        return prior + (bin.open + 1);
+        return prior + (Number(bin.open) + 1);
       }
-      return prior + Math.max(0, bin.open - bin.close);
+      return prior + Math.max(0, Number(bin.open) - Number(bin.close));
     }
 
     function hasLocalData(binArray) {
       if (!Array.isArray(binArray) || binArray.length !== TOTAL_SLOTS) return false;
-      return binArray.some(b => (Number(b.open) > 0) || b.scanned || (b.close !== null) || (Number(b.priorPackSold) > 0));
+      return binArray.some(b => (Number(b.open) > 0) || b.scanned || b.empty || (b.close !== null) || (Number(b.priorPackSold) > 0));
     }
 
     // ========================================================
-    // AUTOMATIC REAL-TIME SYNC
+    // PERSISTENT LOCAL META & OFFLINE RETRY QUEUE
     // ========================================================
-    function pushLiveStateToCloud() {
+    function saveLocalMeta() {
+      const meta = {
+        date: document.getElementById('shiftDate')?.value || getLocalTodayString(),
+        shift: currentShift,
+        cashier: document.getElementById('employeeSelect')?.value || "Lynn Shene",
+        updatedAt: localStateUpdatedAt,
+        revision: localStateRevision
+      };
+      localStorage.setItem(META_STORAGE_KEY, JSON.stringify(meta));
+    }
+
+    function getOfflineQueue() {
+      try {
+        const raw = localStorage.getItem(OFFLINE_QUEUE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveOfflineQueue(q) {
+      localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(q));
+    }
+
+    function enqueueOfflinePayload(payload) {
+      const q = getOfflineQueue();
+      // Keep only the latest save_live_state snapshot in queue, while preserving every close_and_roll
+      if (payload.action === "save_live_state") {
+        const filtered = q.filter(item => item.action !== "save_live_state");
+        filtered.push(payload);
+        saveOfflineQueue(filtered);
+      } else {
+        q.push(payload);
+        saveOfflineQueue(q);
+      }
+    }
+
+    async function postPayloadToGoogleSheet(payload) {
+      // Standard CORS POST with text/plain avoids preflight OPTIONS while allowing full JSON response verification
+      const res = await fetch(GOOGLE_SHEET_WEBHOOK_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const data = await res.json();
+      if (!data || data.status !== "ok") {
+        throw new Error(data && data.message ? data.message : "Sheet did not confirm save");
+      }
+      return data;
+    }
+
+    async function flushOfflineQueue() {
+      if (isFlushingQueue) return;
+      const q = getOfflineQueue();
+      if (q.length === 0) return;
+
+      isFlushingQueue = true;
+      const sub = document.getElementById('headerSub');
+      if (sub) sub.innerText = `Syncing ${q.length} queued...`;
+
+      const remaining = [];
+      for (let i = 0; i < q.length; i++) {
+        try {
+          await postPayloadToGoogleSheet(q[i]);
+        } catch (err) {
+          remaining.push(q[i]);
+        }
+      }
+      saveOfflineQueue(remaining);
+      isFlushingQueue = false;
+
+      if (remaining.length === 0 && sub) {
+        const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        sub.innerText = `Saved to Sheet • ${nowTime}`;
+      } else if (sub) {
+        sub.innerText = `Offline (${remaining.length} pending)`;
+      }
+    }
+
+    // ========================================================
+    // AUTOMATIC REAL-TIME SYNC (TIMESTAMP-GUARDED)
+    // ========================================================
+    async function pushLiveStateToCloud() {
       if (isEditingPreviousShift) return;
+      const pushRevision = localStateRevision;
       isPushingToCloud = true;
       const date = document.getElementById('shiftDate').value;
       const cashier = document.getElementById('employeeSelect').value;
-
-      document.getElementById('headerSub').innerText = "Saving...";
+      const sub = document.getElementById('headerSub');
+      sub.innerText = "Saving to Sheet...";
 
       const payload = {
         action: "save_live_state",
         date: date,
         shift: currentShift,
         cashier: cashier,
+        clientUpdatedAt: localStateUpdatedAt,
         deviceLabel: navigator.userAgent.includes("Mobile") ? "Mobile" : "Desktop",
         bins: bins
       };
 
-      fetch(GOOGLE_SHEET_WEBHOOK_URL, {
-        method: "POST",
-        mode: "no-cors",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      }).then(() => {
-        const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        document.getElementById('headerSub').innerText = `Live Synced • ${nowTime}`;
-      }).catch(() => {
-        document.getElementById('headerSub').innerText = "Saved locally";
-      }).finally(() => {
-        setTimeout(() => { isPushingToCloud = false; }, 1200);
-      });
+      try {
+        await postPayloadToGoogleSheet(payload);
+        // Clear any queued live_state older or equal to this revision
+        const q = getOfflineQueue().filter(item => item.action !== "save_live_state");
+        saveOfflineQueue(q);
+
+        if (localStateRevision === pushRevision) {
+          const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          sub.innerText = `Saved to Sheet • ${nowTime}`;
+        }
+        // Also flush any queued shift rolls if connection just returned
+        if (q.length > 0) flushOfflineQueue();
+      } catch (err) {
+        enqueueOfflinePayload(payload);
+        sub.innerText = "Saved locally (will retry)";
+      } finally {
+        setTimeout(() => { isPushingToCloud = false; }, 800);
+      }
     }
 
     function scheduleCloudPush() {
@@ -813,12 +993,19 @@
     }
 
     async function pullLiveStateFromCloud(isBackgroundPoll = false) {
-      if (isEditingPreviousShift || isPushingToCloud || kpBuffer !== "") return;
+      if (isEditingPreviousShift || isPushingToCloud || isFlushingQueue || kpBuffer !== "") return;
+      if (cloudPushTimer !== null) return; // Never overwrite while a local debounce save is pending!
+      if (getOfflineQueue().length > 0) {
+        flushOfflineQueue();
+        return;
+      }
       if (!document.getElementById('newPackModal').classList.contains('hidden')) return;
       if (!document.getElementById('manualEditModal').classList.contains('hidden')) return;
 
       const sub = document.getElementById('headerSub');
-      if (!isBackgroundPoll) sub.innerText = "Live Syncing...";
+      if (!isBackgroundPoll) sub.innerText = "Checking Sheet...";
+
+      const revisionBeforeFetch = localStateRevision;
 
       try {
         const res = await fetch(`${GOOGLE_SHEET_WEBHOOK_URL}?t=${Date.now()}`, {
@@ -827,15 +1014,25 @@
         });
         const data = await res.json();
 
+        // Abort if user tapped anything while network fetch was in flight
+        if (localStateRevision !== revisionBeforeFetch || isPushingToCloud || kpBuffer !== "") {
+          return;
+        }
+
         if (data && data.status === "ok" && Array.isArray(data.bins) && data.bins.length === TOTAL_SLOTS) {
-          const incomingJson = JSON.stringify(data.bins);
+          const cloudUpdatedMs = data.updatedAt ? Date.parse(data.updatedAt) : 0;
+
+          // Only accept cloud state if it is genuinely newer than our local timestamp (with 1.5s clock-skew tolerance on initial load)
+          const isCloudNewer = !isNaN(cloudUpdatedMs) && cloudUpdatedMs > (localStateUpdatedAt + (isBackgroundPoll ? 1000 : -1500));
+
+          const normalizedIncoming = normalizeBinsArray(data.bins);
+          const incomingJson = JSON.stringify(normalizedIncoming);
           const currentJson = JSON.stringify(bins);
 
-          const sanitizedIncoming = sanitizeBinsState(data.bins);
-          const sanitizedJson = JSON.stringify(sanitizedIncoming);
-          if (sanitizedJson !== currentJson) {
-            bins = sanitizedIncoming;
-            localStorage.setItem(STORAGE_KEY, sanitizedJson);
+          if (isCloudNewer && incomingJson !== currentJson) {
+            bins = normalizedIncoming;
+            localStateUpdatedAt = cloudUpdatedMs || Date.now();
+            localStorage.setItem(STORAGE_KEY, incomingJson);
 
             if (data.date) {
               document.getElementById('shiftDate').value = data.date;
@@ -851,6 +1048,7 @@
                 empSel.value = data.cashier;
               }
             }
+            saveLocalMeta();
 
             if (!isBackgroundPoll) {
               const firstPending = bins.find(b => !b.scanned);
@@ -861,7 +1059,7 @@
           }
 
           const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-          sub.innerText = `Live Synced • ${nowTime}`;
+          sub.innerText = `Saved to Sheet • ${nowTime}`;
         } else if (data && data.status === "empty") {
           if (hasLocalData(bins)) {
             pushLiveStateToCloud();
@@ -871,21 +1069,38 @@
         }
       } catch (err) {
         if (!isBackgroundPoll) {
-          if (hasLocalData(bins)) pushLiveStateToCloud();
-          sub.innerText = "Local Mode";
+          sub.innerText = "Offline (Saved locally)";
         }
       }
     }
 
     function initApp() {
+      // Restore saved date, shift, cashier, and timestamp first
+      let restoredDate = "";
+      try {
+        const metaRaw = localStorage.getItem(META_STORAGE_KEY);
+        if (metaRaw) {
+          const meta = JSON.parse(metaRaw);
+          if (meta.date) restoredDate = meta.date;
+          if (meta.shift) currentShift = Number(meta.shift) || 1;
+          if (meta.updatedAt) localStateUpdatedAt = Number(meta.updatedAt) || 0;
+          if (meta.revision) localStateRevision = Number(meta.revision) || 0;
+        }
+      } catch (e) {}
+
+      const picker = document.getElementById('shiftDate');
+      picker.value = restoredDate || getLocalTodayString();
       updateDateDisplay();
+
+      document.getElementById('shiftSelect').value = currentShift;
+
       const savedEmp = localStorage.getItem('roys_lottery_employee');
       if (savedEmp) document.getElementById('employeeSelect').value = savedEmp;
 
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
         try {
-          bins = sanitizeBinsState(JSON.parse(saved));
+          bins = normalizeBinsArray(JSON.parse(saved));
           if (bins.length !== TOTAL_SLOTS) {
             bins = generateSlots();
           }
@@ -900,20 +1115,29 @@
       activeSlotNum = firstPending ? firstPending.slot : 1;
 
       updateRecallButtonState();
+      updateUndoButtonState();
       renderBins();
       updateKeypadHeader();
 
-      pullLiveStateFromCloud(false);
+      flushOfflineQueue().then(() => pullLiveStateFromCloud(false));
+
+      window.addEventListener("online", () => {
+        flushOfflineQueue();
+      });
 
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "visible") {
-          pullLiveStateFromCloud(true);
+          flushOfflineQueue().then(() => pullLiveStateFromCloud(true));
         }
       });
 
       setInterval(() => {
         if (document.visibilityState === "visible") {
-          pullLiveStateFromCloud(true);
+          if (getOfflineQueue().length > 0) {
+            flushOfflineQueue();
+          } else {
+            pullLiveStateFromCloud(true);
+          }
         }
       }, 10000);
     }
@@ -937,8 +1161,11 @@
     }
 
     function saveBins(syncCloud = true) {
+      localStateUpdatedAt = Date.now();
+      localStateRevision += 1;
       if (!isEditingPreviousShift) {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(bins));
+        saveLocalMeta();
         if (syncCloud) scheduleCloudPush();
       }
       renderBins();
@@ -953,7 +1180,7 @@
       if (isEditingPreviousShift) {
         btnRecall.classList.add('hidden');
         banner.classList.remove('hidden');
-        btnSave.innerHTML = 'Update &amp; Roll';
+        btnSave.innerHTML = 'Update Previous';
       } else {
         banner.classList.add('hidden');
         btnSave.innerHTML = 'Save &amp; Roll Shift';
@@ -966,6 +1193,7 @@
     }
 
     function recallPreviousShift() {
+      cancelPendingAutoAdvance();
       const backupRaw = localStorage.getItem(LAST_SHIFT_BACKUP_KEY);
       if (!backupRaw) {
         alert("No previous closed shift found on this device.");
@@ -978,7 +1206,8 @@
           return;
         }
 
-        stashedCurrentBins = {
+        // Stash full current shift state so Cancel OR Update Previous restores any counts already entered for the active shift!
+        stashedCurrentShift = {
           bins: JSON.parse(JSON.stringify(bins)),
           date: document.getElementById('shiftDate').value,
           shift: currentShift,
@@ -986,7 +1215,10 @@
         };
 
         isEditingPreviousShift = true;
-        bins = JSON.parse(JSON.stringify(snapshot.bins));
+        undoStack = [];
+        updateUndoButtonState();
+
+        bins = normalizeBinsArray(snapshot.bins);
         document.getElementById('shiftDate').value = snapshot.date;
         updateDateDisplay();
         currentShift = snapshot.shift;
@@ -1006,15 +1238,19 @@
     }
 
     function cancelRecallShift() {
-      if (!isEditingPreviousShift || !stashedCurrentBins) return;
+      cancelPendingAutoAdvance();
+      if (!isEditingPreviousShift || !stashedCurrentShift) return;
       isEditingPreviousShift = false;
-      bins = stashedCurrentBins.bins;
-      document.getElementById('shiftDate').value = stashedCurrentBins.date;
+      undoStack = [];
+      updateUndoButtonState();
+
+      bins = stashedCurrentShift.bins;
+      document.getElementById('shiftDate').value = stashedCurrentShift.date;
       updateDateDisplay();
-      currentShift = stashedCurrentBins.shift;
+      currentShift = stashedCurrentShift.shift;
       document.getElementById('shiftSelect').value = currentShift;
-      document.getElementById('employeeSelect').value = stashedCurrentBins.cashier;
-      stashedCurrentBins = null;
+      document.getElementById('employeeSelect').value = stashedCurrentShift.cashier;
+      stashedCurrentShift = null;
 
       activeSlotNum = 1;
       kpBuffer = "";
@@ -1043,7 +1279,6 @@
 
         const isSelected = (bin.slot === activeSlotNum);
         const isPureEmpty = (bin.empty && !bin.soldOut);
-        // Silent Visual Guardrail: flag if Close > Open (likely forgot + NEW PACK)
         const isCloseAboveOpen = (!isPureEmpty && !bin.soldOut && bin.close !== null && Number(bin.open) > 0 && Number(bin.close) > Number(bin.open));
 
         const priceBadgeClasses = getPriceColorClasses(bin.price);
@@ -1057,11 +1292,6 @@
           }
         };
 
-        // Card border & background priority:
-        // 1. Yellow warning if Close > Open
-        // 2. Red frame if EMPTY
-        // 3. Blue ring if active slot
-        // 4. Emerald border if checked
         let cardBorderClasses = '';
         if (isCloseAboveOpen) {
           cardBorderClasses = isSelected
@@ -1092,7 +1322,6 @@
 
         const openDisplayVal = (isPureEmpty && bin.open === 0) ? '--' : padTicket3(bin.open);
 
-        // Header bar tint
         let cardHeaderClasses = headerTint;
         if (isCloseAboveOpen) {
           cardHeaderClasses = 'bg-amber-200/80 border-amber-300';
@@ -1102,7 +1331,6 @@
           cardHeaderClasses = 'bg-blue-100/70 border-blue-300';
         }
 
-        // Close box styling
         let closeBoxClasses = 'bg-slate-50 border-slate-200';
         let closeLabelClasses = 'text-slate-400';
         let closeTextClasses = 'text-slate-900 font-black text-sm';
@@ -1255,7 +1483,6 @@
       doc.line(24, 49, 588, 49);
 
       function drawHalfTable(startX, slotSlice) {
-        // Expanded columns: 32 + 40 + 52 + 56 + 42 + 56 = 278pt per table (only 8pt center gap!)
         const colWidths = [32, 40, 52, 56, 42, 56];
         const tableW = 278;
         const headers = ["NUM", "VALUE", "START", "END", "DIFF", "TOTAL"];
@@ -1335,9 +1562,9 @@
         });
 
         const subY = startY + rowH * (slotSlice.length + 1);
-        const labelW = colWidths[0] + colWidths[1] + colWidths[2] + colWidths[3]; // 180pt
-        const diffW = colWidths[4]; // 42pt
-        const totW = colWidths[5];  // 56pt
+        const labelW = colWidths[0] + colWidths[1] + colWidths[2] + colWidths[3];
+        const diffW = colWidths[4];
+        const totW = colWidths[5];
 
         doc.setFillColor(226, 232, 240);
         doc.rect(startX, subY, tableW, rowH, 'F');
@@ -1506,6 +1733,7 @@
     }
 
     function selectSlotForKeypad(slotNum) {
+      cancelPendingAutoAdvance();
       if (document.activeElement && document.activeElement !== document.body) {
         document.activeElement.blur();
       }
@@ -1564,6 +1792,7 @@
 
     function kpPress(digit) {
       unlockAudio();
+      cancelPendingAutoAdvance();
       if (kpBuffer.length >= 3) return;
       kpBuffer += digit;
       const kpDisp = document.getElementById('kpDisplay');
@@ -1572,21 +1801,25 @@
       if (navigator.vibrate) navigator.vibrate(25);
 
       if (autoAdvance3Digit && kpBuffer.length === 3) {
-        setTimeout(() => {
+        autoAdvanceTimer = setTimeout(() => {
+          autoAdvanceTimer = null;
           kpCommitAndNext();
         }, 140);
       }
     }
 
     function kpBackspace() {
+      cancelPendingAutoAdvance();
       kpBuffer = kpBuffer.slice(0, -1);
       updateKeypadHeader();
     }
 
     function kpClear() {
+      cancelPendingAutoAdvance();
       kpBuffer = "";
       const bin = bins.find(b => b.slot === activeSlotNum);
       if (bin) {
+        pushUndoSnapshot(`Clear Slot #${bin.slot}`);
         bin.close = null;
         bin.scanned = false;
         bin.empty = false;
@@ -1599,15 +1832,34 @@
 
     function markBinNoChange() {
       unlockAudio();
+      cancelPendingAutoAdvance();
       const bin = bins.find(b => b.slot === activeSlotNum);
       if (!bin) return;
 
-      // If slot is already marked EMPTY, keep it empty (0 sold); otherwise copy Open -> Close without marking empty
-      if (bin.empty && !bin.soldOut) {
+      // Guardrail: Warn before overwriting an already-entered sale with 0 sold
+      if (bin.scanned && !bin.empty && !bin.soldOut && bin.close !== null && Number(bin.close) !== Number(bin.open)) {
+        const existingSold = calculateBinSold(bin);
+        if (!confirm(`Slot #${bin.slot} already has Close #${padTicket3(bin.close)} (${existingSold} sold).\n\nOverwrite with NO CHANGE (0 sold)?`)) {
+          kpBuffer = "";
+          updateKeypadHeader();
+          return;
+        }
+      }
+
+      pushUndoSnapshot(`No Change Slot #${bin.slot}`);
+
+      // If slot was marked EMPTY by mistake while Open > 0, restore it to active (Open = Close)
+      if (bin.empty && !bin.soldOut && Number(bin.open) > 0) {
+        bin.empty = false;
+        bin.soldOut = false;
+        bin.close = Number(bin.open);
+        bin.scanned = true;
+      } else if (bin.empty && !bin.soldOut) {
+        // Truly empty bin (Open === 0): keep EMPTY and mark checked (0 sold)
         bin.close = null;
         bin.scanned = true;
       } else {
-        bin.close = bin.open;
+        bin.close = Number(bin.open);
         bin.scanned = true;
         bin.soldOut = false;
         bin.empty = false;
@@ -1621,18 +1873,29 @@
 
     function kpCommitAndNext() {
       unlockAudio();
+      cancelPendingAutoAdvance();
       const bin = bins.find(b => b.slot === activeSlotNum);
       if (!bin) return;
 
       if (kpBuffer !== "") {
         const enteredVal = parseInt(kpBuffer, 10);
-        if (enteredVal > bin.open && bin.open > 0) {
+
+        // Guardrail: Entering a ticket number into an EMPTY / 000 slot without using + NEW PACK
+        if ((bin.empty || Number(bin.open) === 0) && enteredVal > 0) {
+          if (!confirm(`Slot #${bin.slot} is currently EMPTY (Open: 000).\n\nIf you loaded a new pack, tap Cancel and use "+ NEW PACK" so the starting ticket number is recorded properly.\n\nTap OK only if you want to save Close #${padTicket3(enteredVal)} with 0 sold.`)) {
+            kpBuffer = "";
+            updateKeypadHeader();
+            return;
+          }
+        } else if (enteredVal > Number(bin.open) && Number(bin.open) > 0) {
           if (!confirm(`Close ticket #${padTicket3(enteredVal)} is HIGHER than Open #${padTicket3(bin.open)} (Michigan Lottery tickets count down to 000).\n\nDid you load a new pack? Tap Cancel and use "+ NEW PACK" instead, or OK to force save #${padTicket3(enteredVal)}.`)) {
             kpBuffer = "";
             updateKeypadHeader();
             return;
           }
         }
+
+        pushUndoSnapshot(`Slot #${bin.slot} → #${padTicket3(enteredVal)}`);
         bin.close = enteredVal;
         bin.scanned = true;
         bin.empty = false;
@@ -1650,9 +1913,18 @@
 
     function markBinEmptySkip() {
       unlockAudio();
+      cancelPendingAutoAdvance();
       const bin = bins.find(b => b.slot === activeSlotNum);
       if (!bin) return;
 
+      // Confirm before marking an active slot with tickets (Open > 0) as EMPTY
+      if (!bin.empty && Number(bin.open) > 0) {
+        if (!confirm(`Slot #${bin.slot} still shows Open #${padTicket3(bin.open)}.\n\nMark this slot EMPTY (0 tickets sold)? If the pack sold out through 000, tap Cancel and use "SOLD OUT" instead.`)) {
+          return;
+        }
+      }
+
+      pushUndoSnapshot(`Empty Slot #${bin.slot}`);
       bin.close = null;
       bin.scanned = true;
       bin.empty = true;
@@ -1666,9 +1938,17 @@
 
     function markBinSoldOut() {
       unlockAudio();
+      cancelPendingAutoAdvance();
       const bin = bins.find(b => b.slot === activeSlotNum);
       if (!bin) return;
 
+      // Block SOLD OUT on a slot that is already marked EMPTY (prevents phantom 1-ticket sale)
+      if (bin.empty && !bin.soldOut) {
+        alert(`Slot #${bin.slot} is already marked EMPTY — there is no pack to sell out.\n\nIf you loaded a new pack and sold it out, tap "+ NEW PACK" first.`);
+        return;
+      }
+
+      pushUndoSnapshot(`Sold Out Slot #${bin.slot}`);
       bin.close = 0;
       bin.scanned = true;
       bin.empty = true;
@@ -1682,6 +1962,7 @@
     }
 
     function moveActiveSlot(step) {
+      cancelPendingAutoAdvance();
       let nextSlot = activeSlotNum + step;
       if (nextSlot > TOTAL_SLOTS) nextSlot = 1;
       if (nextSlot < 1) nextSlot = TOTAL_SLOTS;
@@ -1695,6 +1976,7 @@
     }
 
     function updateBinPrice(idx, price) {
+      pushUndoSnapshot(`Price Slot #${bins[idx].slot} → $${price}`);
       bins[idx].price = price;
       saveBins(true);
       updateKeypadHeader();
@@ -1711,6 +1993,7 @@
     }
 
     function openEditOpenModal() {
+      cancelPendingAutoAdvance();
       const bin = bins.find(b => b.slot === activeSlotNum);
       if (!bin) return;
       document.getElementById('editOpenSlotNum').innerText = bin.slot;
@@ -1743,6 +2026,7 @@
     function saveEditOpenModal() {
       const bin = bins.find(b => b.slot === activeSlotNum);
       if (bin) {
+        pushUndoSnapshot(`Edit Open Slot #${bin.slot}`);
         const val = parseInt(editOpenBuffer || '0', 10);
         bin.open = isNaN(val) ? 0 : val;
         bin.empty = false;
@@ -1757,6 +2041,7 @@
     // + NEW PACK MID-SHIFT HELPER (APP KEYPAD ONLY)
     // ========================================================
     function openNewPackModal() {
+      cancelPendingAutoAdvance();
       const bin = bins.find(b => b.slot === activeSlotNum);
       if (!bin) return;
 
@@ -1792,12 +2077,6 @@
         boxClose.className = "bg-blue-50 border-2 border-blue-500 rounded-xl p-2 text-center cursor-pointer";
         boxStart.className = "bg-slate-50 border-2 border-slate-300 rounded-xl p-2 text-center cursor-pointer";
       }
-    }
-
-    function setNewPackStart(num) {
-      npStartBuffer = padTicket3(num);
-      setModalTargetField('npClose');
-      updateNewPackDisplays();
     }
 
     function updateNewPackDisplays() {
@@ -1844,7 +2123,7 @@
       if (!bin) return;
 
       if (npStartBuffer === '' || isNaN(parseInt(npStartBuffer, 10))) {
-        alert("Please select or enter the starting ticket number of the new pack (e.g., 099, 059, 029, 019).");
+        alert("Please enter the 3-digit starting ticket number of the new pack.");
         return;
       }
 
@@ -1856,8 +2135,10 @@
         return;
       }
 
+      pushUndoSnapshot(`New Pack Slot #${bin.slot} (${padTicket3(newStart)})`);
+
       if (bin.open > 0 && !bin.empty) {
-        bin.priorPackSold = Number(bin.priorPackSold || 0) + (bin.open + 1);
+        bin.priorPackSold = Number(bin.priorPackSold || 0) + (Number(bin.open) + 1);
       }
 
       bin.open = newStart;
@@ -1941,6 +2222,7 @@
       if (isCameraRunning || typeof Html5Qrcode === 'undefined') return;
       const feedback = document.getElementById('cameraScanFeedback');
       feedback.classList.add('hidden');
+      cameraAwaitingClearFrame = false;
 
       html5QrScanner = new Html5Qrcode("miReaderViewport");
       const config = {
@@ -1959,8 +2241,7 @@
         { facingMode: "environment" },
         config,
         (decodedText) => {
-          // 3-Second Duplicate-Barcode Cooldown Lock
-          if (isDuplicateScan(decodedText)) return;
+          if (isDuplicateScan(decodedText, true)) return;
 
           const ticketNum = extractMichiganLotteryTicketNumber(decodedText);
           if (ticketNum !== null && !isNaN(ticketNum)) {
@@ -1970,6 +2251,7 @@
 
             const bin = bins.find(b => b.slot === activeSlotNum);
             if (bin) {
+              pushUndoSnapshot(`Scan Slot #${bin.slot} → #${padTicket3(ticketNum)}`);
               bin.close = ticketNum;
               bin.scanned = true;
               bin.empty = false;
@@ -1977,14 +2259,17 @@
               saveBins(true);
             }
 
-            feedback.innerText = `Scanned Slot #${activeSlotNum} → Ticket #${padTicket3(ticketNum)}! Advancing...`;
+            feedback.innerText = `Scanned Slot #${activeSlotNum} → Ticket #${padTicket3(ticketNum)}! Point at next ticket...`;
             feedback.classList.remove('hidden');
 
             moveActiveSlot(1);
             document.getElementById('scanModalSlot').innerText = activeSlotNum;
           }
         },
-        () => {}
+        () => {
+          // Camera saw a frame with no barcode — user moved camera off the previous ticket
+          cameraAwaitingClearFrame = false;
+        }
       ).then(() => {
         isCameraRunning = true;
       }).catch(err => {
@@ -2036,8 +2321,7 @@
         inp.value = '';
         if (!raw) return;
 
-        // 3-Second Duplicate-Barcode Cooldown Lock
-        if (isDuplicateScan(raw)) return;
+        if (isDuplicateScan(raw, false)) return;
 
         const ticketNum = extractMichiganLotteryTicketNumber(raw);
         if (ticketNum !== null && !isNaN(ticketNum)) {
@@ -2110,9 +2394,10 @@
     }
 
     // ========================================================
-    // SHIFT ROLL & GOOGLE SHEET SYNC (EXACT PAYLOAD PRESERVED)
+    // SHIFT ROLL & VERIFIED GOOGLE SHEET SYNC
     // ========================================================
     async function closeAndRollShift() {
+      cancelPendingAutoAdvance();
       if (!requireAllSlotsChecked("Save & Roll Shift")) return;
       const cashier = document.getElementById('employeeSelect').value;
       const date = document.getElementById('shiftDate').value;
@@ -2120,15 +2405,32 @@
 
       let totalSold = 0;
       let totalAmount = 0;
+      let emptyCount = 0;
+      let soldOutCount = 0;
+      let newPackCount = 0;
 
       bins.forEach(b => {
         const sold = calculateBinSold(b);
         totalSold += sold;
         totalAmount += sold * b.price;
+        if (b.soldOut) soldOutCount++;
+        else if (b.empty) emptyCount++;
+        if (Number(b.priorPackSold || 0) > 0) newPackCount++;
       });
 
-      const actionLabel = isEditingPreviousShift ? `Update Shift ${currentShift}` : `Save Shift ${currentShift}`;
-      if (!confirm(`${actionLabel} for ${cashier}?\nTotal Sold: ${totalSold} tickets\nTotal Sales: $${totalAmount.toFixed(2)}\n\nThis will update your Google Sheet and roll closing numbers forward.`)) {
+      const actionLabel = isEditingPreviousShift ? `Update Previous Shift ${currentShift}` : `Save Shift ${currentShift}`;
+      const summaryLines = [
+        `${actionLabel} for ${cashier}?`,
+        `Total Sold: ${totalSold} tickets`,
+        `Total Sales: $${totalAmount.toFixed(2)}`,
+        `Bins: ${emptyCount} Empty • ${soldOutCount} Sold Out • ${newPackCount} New Pack(s)`,
+        ``,
+        isEditingPreviousShift
+          ? `This will update the previous shift in Google Sheets and return you to your current active shift.`
+          : `This will save to Google Sheets and roll closing numbers forward.`
+      ].join('\n');
+
+      if (!confirm(summaryLines)) {
         return;
       }
 
@@ -2136,7 +2438,13 @@
         await executeShareVectorPdf();
       }
 
-      document.getElementById('headerSub').innerText = "Syncing Shift...";
+      // Cancel any pending background debounce push so it cannot collide with close_and_roll
+      if (cloudPushTimer) {
+        clearTimeout(cloudPushTimer);
+        cloudPushTimer = null;
+      }
+
+      document.getElementById('headerSub').innerText = "Saving Shift to Sheet...";
 
       const shiftSnapshot = {
         date: date,
@@ -2159,79 +2467,114 @@
         priorPackSold: Number(b.priorPackSold || 0)
       }));
 
-      bins.forEach(b => {
-        if (b.empty || b.soldOut) {
-          b.open = 0;
-          b.empty = true;
+      // Compute rolled bins for normal close
+      const rolledBinsNext = bins.map(b => {
+        const copy = Object.assign({}, b);
+        if (copy.empty || copy.soldOut) {
+          copy.open = 0;
+          copy.empty = true;
         } else {
-          b.open = b.close !== null ? b.close : b.open;
-          b.empty = false;
+          copy.open = copy.close !== null ? copy.close : copy.open;
+          copy.empty = false;
         }
-        b.close = null;
-        b.scanned = false;
-        b.soldOut = false;
-        b.priorPackSold = 0;
+        copy.close = null;
+        copy.scanned = false;
+        copy.soldOut = false;
+        copy.priorPackSold = 0;
+        return copy;
       });
 
+      const wasEditing = isEditingPreviousShift;
+
       const payload = {
+        action: "close_and_roll",
         date: date,
         day: day,
         shift: currentShift,
         cashier: cashier,
-        isUpdate: isEditingPreviousShift,
+        isUpdate: wasEditing,
         totalTicketsSold: totalSold,
         totalSalesAmount: totalAmount,
         bins: currentShiftBinsSnapshot,
-        rolledBins: bins
+        rolledBins: wasEditing ? null : rolledBinsNext
       };
 
-      isPushingToCloud = true;
-      fetch(GOOGLE_SHEET_WEBHOOK_URL, {
-        method: "POST",
-        mode: "no-cors",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      }).then(() => {
-        const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        document.getElementById('headerSub').innerText = `Live Synced • ${nowTime}`;
-      }).catch(err => {
-        console.error("Sheet Sync Warning:", err);
-      }).finally(() => {
-        setTimeout(() => { isPushingToCloud = false; }, 1500);
-      });
+      if (wasEditing && stashedCurrentShift) {
+        // Restore the active shift the cashier was working on before tapping Recall!
+        bins = stashedCurrentShift.bins;
+        document.getElementById('shiftDate').value = stashedCurrentShift.date;
+        updateDateDisplay();
+        currentShift = stashedCurrentShift.shift;
+        document.getElementById('shiftSelect').value = currentShift;
+        document.getElementById('employeeSelect').value = stashedCurrentShift.cashier;
+        stashedCurrentShift = null;
+        isEditingPreviousShift = false;
+      } else {
+        bins = rolledBinsNext;
+        currentShift = currentShift >= 3 ? 1 : currentShift + 1;
+        document.getElementById('shiftSelect').value = currentShift;
+      }
 
-      const wasEditing = isEditingPreviousShift;
-      isEditingPreviousShift = false;
-      stashedCurrentBins = null;
-
+      undoStack = [];
+      updateUndoButtonState();
       activeSlotNum = 1;
       kpBuffer = "";
+      localStateUpdatedAt = Date.now();
+      localStateRevision += 1;
       localStorage.setItem(STORAGE_KEY, JSON.stringify(bins));
+      saveLocalMeta();
       updateRecallButtonState();
       renderBins();
       updateKeypadHeader();
 
-      currentShift = currentShift >= 3 ? 1 : currentShift + 1;
-      document.getElementById('shiftSelect').value = currentShift;
-      alert(wasEditing ? `Previous shift updated in Google Sheet and rolled forward!` : `Shift completed! Data transmitted to Google Sheet.`);
+      isPushingToCloud = true;
+      let syncedOk = false;
+      try {
+        await postPayloadToGoogleSheet(payload);
+        syncedOk = true;
+        const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        document.getElementById('headerSub').innerText = `Saved to Sheet • ${nowTime}`;
+      } catch (err) {
+        enqueueOfflinePayload(payload);
+        document.getElementById('headerSub').innerText = "Offline (Queued for Sheet)";
+      } finally {
+        setTimeout(() => { isPushingToCloud = false; }, 1200);
+      }
+
+      if (syncedOk) {
+        alert(wasEditing
+          ? `Previous shift updated in Google Sheet and your current shift counts were preserved!`
+          : `Shift completed & confirmed saved to Google Sheet!`);
+      } else {
+        alert(`Shift rolled forward locally, but Google Sheet is unreachable right now. It is queued and will auto-upload as soon as connection returns.`);
+      }
     }
 
     function updateDateDisplay() {
       const picker = document.getElementById('shiftDate');
-      if (!picker.value) picker.value = new Date().toISOString().split('T')[0];
+      if (!picker.value) picker.value = getLocalTodayString();
       const parts = picker.value.split('-');
       const d = new Date(parts[0], parts[1] - 1, parts[2]);
       const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
       document.getElementById('dayLabel').innerText = `(${days[d.getDay()]})`;
+      localStateUpdatedAt = Date.now();
+      localStateRevision += 1;
+      saveLocalMeta();
     }
 
     function changeShift(val) {
       currentShift = parseInt(val, 10);
+      localStateUpdatedAt = Date.now();
+      localStateRevision += 1;
+      saveLocalMeta();
       scheduleCloudPush();
     }
 
     function saveCurrentEmployee() {
       localStorage.setItem('roys_lottery_employee', document.getElementById('employeeSelect').value);
+      localStateUpdatedAt = Date.now();
+      localStateRevision += 1;
+      saveLocalMeta();
       scheduleCloudPush();
     }
 
