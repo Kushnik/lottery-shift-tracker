@@ -1,3 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Roy's Instant Lottery Shift Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- html5-qrcode for Michigan Lottery ITF-14 / Interleaved 2 of 5 & Code 128 Camera Scanning -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <!-- jsPDF (pure vector/table PDF generation — reliable, never blank) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    body {
+      background-color: #f8fafc;
+      color: #0f172a;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+
+    #printSheetContainer {
+      display: none;
+    }
+
+    .sheet-report-root {
+      width: 100%;
+      font-family: Arial, Helvetica, sans-serif;
+      color: #0f172a;
+      background: #ffffff;
+      box-sizing: border-box;
+    }
+    .sheet-report-root .print-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 9pt;
+      line-height: 1.25;
+    }
+    .sheet-report-root .print-table th {
+      background-color: #1e293b !important;
+      color: #ffffff !important;
+      font-weight: 800;
+      text-transform: uppercase;
+      font-size: 7.8pt;
       letter-spacing: 0.4px;
       padding: 5px 5px;
       border: 1px solid #334155;
@@ -1069,8 +1114,14 @@
             localStorage.setItem(STORAGE_KEY, incomingJson);
 
             if (data.date) {
-              document.getElementById('shiftDate').value = data.date;
-              updateDateDisplay(false);
+              const todayStr = getLocalTodayString();
+              const yesterdayStr = getLocalTodayString(-1);
+              const incomingShift = Number(data.shift) || 1;
+              const keepCloudYesterday = (data.date === yesterdayStr) && (incomingShift === 3 || hasActiveShiftProgress(normalizedIncoming));
+              if (data.date >= todayStr || keepCloudYesterday) {
+                document.getElementById('shiftDate').value = data.date;
+                updateDateDisplay(false);
+              }
             }
             if (data.shift) {
               currentShift = Number(data.shift) || 1;
@@ -1875,9 +1926,10 @@
       const bin = bins.find(b => b.slot === activeSlotNum);
       if (bin) {
         pushUndoSnapshot(`Clear Slot #${bin.slot}`);
+        const wasRolledEmpty = (Number(bin.open) === 0 && Boolean(bin.empty) && !Boolean(bin.soldOut));
         bin.close = null;
         bin.scanned = false;
-        bin.empty = false;
+        bin.empty = wasRolledEmpty;
         bin.soldOut = false;
         bin.priorPackSold = 0;
         saveBins(true);
@@ -2548,9 +2600,11 @@
             const curMarkedEmpty = Boolean(nextBin.empty) && !Boolean(nextBin.soldOut);
 
             if (prevCorrected.empty || prevCorrected.soldOut) {
-              if (!hasMidShiftPack && !nextBin.scanned) {
+              if (!hasMidShiftPack && (!nextBin.scanned || Number(nextBin.close) === Number(curBin.open))) {
                 nextBin.open = 0;
+                nextBin.close = null;
                 nextBin.empty = true;
+                nextBin.soldOut = false;
               } else if (hasMidShiftPack) {
                 // Previous shift ended empty, so there was no old pack sold in this shift before the new pack
                 nextBin.priorPackSold = 0;
