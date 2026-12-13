@@ -1197,7 +1197,23 @@
       };
     }
 
+    function requireAllSlotsChecked(actionName) {
+      const uncheckedCount = bins.filter(b => !b.scanned).length;
+      if (uncheckedCount > 0) {
+        const checkedCount = TOTAL_SLOTS - uncheckedCount;
+        alert(`Cannot ${actionName} yet — only ${checkedCount} / ${TOTAL_SLOTS} slots are checked.\n\nPlease check the remaining ${uncheckedCount} slot(s) first (use NO CHANGE or EMPTY SLOT for unchanged/empty bins).`);
+        setFilter('pending');
+        const firstPending = bins.find(b => !b.scanned);
+        if (firstPending) {
+          selectSlotForKeypad(firstPending.slot);
+        }
+        return false;
+      }
+      return true;
+    }
+
     function openPdfActionModal() {
+      if (!requireAllSlotsChecked("share or print PDF")) return;
       const info = getReportSummaryData();
       document.getElementById('pdfModalCashier').innerText = info.cashier;
       document.getElementById('pdfModalDateShift').innerText = `${info.formattedDate} • Shift ${info.shiftNum}`;
@@ -2091,6 +2107,7 @@
     // SHIFT ROLL & GOOGLE SHEET SYNC (EXACT PAYLOAD PRESERVED)
     // ========================================================
     async function closeAndRollShift() {
+      if (!requireAllSlotsChecked("Save & Roll Shift")) return;
       const cashier = document.getElementById('employeeSelect').value;
       const date = document.getElementById('shiftDate').value;
       const day = document.getElementById('dayLabel').innerText;
@@ -2139,12 +2156,13 @@
       bins.forEach(b => {
         if (b.empty || b.soldOut) {
           b.open = 0;
+          b.empty = true;
         } else {
           b.open = b.close !== null ? b.close : b.open;
+          b.empty = false;
         }
         b.close = null;
         b.scanned = false;
-        b.empty = false;
         b.soldOut = false;
         b.priorPackSold = 0;
       });
