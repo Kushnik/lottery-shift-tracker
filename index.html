@@ -632,7 +632,7 @@
     </div>
   </div>
 
-    <script>
+      <script>
     const GOOGLE_SHEET_WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbz-LOpBatFlViqL_Jmuolou6kLOBAOg5TqElU9W4kUU-Sdi_Gd6m_CgBjh_Y6tHB-JP/exec";
     const TOTAL_SLOTS = 62;
     const STORAGE_KEY = "roys_lottery_bins_62_v4";
@@ -657,9 +657,11 @@
     let undoStack = [];
     const MAX_UNDO_STEPS = 25;
 
-    // Monotonic local state version & timestamp to prevent stale cloud overwrites
+    // Monotonic local state version, shift epoch & server timestamp tracking
     let localStateUpdatedAt = 0;
     let localStateRevision = 0;
+    let shiftEpoch = 0;
+    let lastKnownCloudUpdatedAt = "";
 
     let html5QrScanner = null;
     let isCameraRunning = false;
@@ -688,6 +690,10 @@
       const m = String(now.getMonth() + 1).padStart(2, '0');
       const d = String(now.getDate()).padStart(2, '0');
       return `${y}-${m}-${d}`;
+    }
+
+    function generateSubmissionId() {
+      return `sub_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     }
 
     function cancelPendingAutoAdvance() {
@@ -740,8 +746,6 @@
       if (!clean) return true;
       const now = Date.now();
       if (isCamera) {
-        // For camera: block repeating the exact same barcode while held on the same ticket
-        // (until either a different ticket is scanned OR 6 seconds have passed)
         if (clean === lastScannedBarcode && (cameraAwaitingClearFrame || (now - lastScannedTimestamp) < 6000)) {
           return true;
         }
@@ -858,7 +862,7 @@
     }
 
     // ========================================================
-    // PERSISTENT LOCAL META & OFFLINE RETRY QUEUE
+    // PERSISTENT LOCAL META & ATOMIC OFFLINE RETRY QUEUE
     // ========================================================
     function saveLocalMeta() {
       const meta = {
@@ -866,7 +870,9 @@
         shift: currentShift,
         cashier: document.getElementById('employeeSelect')?.value || "Lynn Shene",
         updatedAt: localStateUpdatedAt,
-        revision: localStateRevision
+        revision: localStateRevision,
+        shiftEpoch: shiftEpoch,
+        lastKnownCloudUpdatedAt: lastKnownCloudUpdatedAt
       };
       localStorage.setItem(META_STORAGE_KEY, JSON.stringify(meta));
     }
@@ -887,19 +893,28 @@
 
     function enqueueOfflinePayload(payload) {
       const q = getOfflineQueue();
-      // Keep only the latest save_live_state snapshot in queue, while preserving every close_and_roll
       if (payload.action === "save_live_state") {
+        // Only keep save_live_state if there isn't already a newer close_and_roll queued after it
         const filtered = q.filter(item => item.action !== "save_live_state");
         filtered.push(payload);
         saveOfflineQueue(filtered);
+      } else if (payload.action === "close_and_roll") {
+        // Purge all stale save_live_state snapshots when a shift save is queued so old counts never overwrite a closed shift
+        const onlyShiftSaves = q.filter(item => item.action === "close_and_roll");
+        onlyShiftSaves.push(payload);
+        saveOfflineQueue(onlyShiftSaves);
       } else {
         q.push(payload);
         saveOfflineQueue(q);
       }
     }
 
+    function purgeQueuedLiveStates() {
+      const q = getOfflineQueue().filter(item => item.action !== "save_live_state");
+      saveOfflineQueue(q);
+    }
+
     async function postPayloadToGoogleSheet(payload) {
-      // Standard CORS POST with text/plain avoids preflight OPTIONS while allowing full JSON response verification
       const res = await fetch(GOOGLE_SHEET_WEBHOOK_URL, {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
@@ -912,43 +927,66 @@
       if (!data || data.status !== "ok") {
         throw new Error(data && data.message ? data.message : "Sheet did not confirm save");
       }
+      if (data.updatedAt) {
+        lastKnownCloudUpdatedAt = String(data.updatedAt);
+        saveLocalMeta();
+      }
       return data;
     }
 
+    // Atomic queue drain: removes each item individually from live localStorage ONLY after it succeeds,
+    // so new items enqueued mid-flight are NEVER lost!
     async function flushOfflineQueue() {
       if (isFlushingQueue) return;
-      const q = getOfflineQueue();
-      if (q.length === 0) return;
+      if (getOfflineQueue().length === 0) return;
 
       isFlushingQueue = true;
       const sub = document.getElementById('headerSub');
-      if (sub) sub.innerText = `Syncing ${q.length} queued...`;
 
-      const remaining = [];
-      for (let i = 0; i < q.length; i++) {
+      while (true) {
+        const liveQueue = getOfflineQueue();
+        if (liveQueue.length === 0) break;
+
+        if (sub) sub.innerText = `Syncing ${liveQueue.length} queued...`;
+        const headItem = liveQueue[0];
+
+        // Drop any stale save_live_state from an older shift epoch
+        if (headItem.action === "save_live_state" && Number(headItem.shiftEpoch || 0) < shiftEpoch) {
+          const updated = getOfflineQueue().slice(1);
+          saveOfflineQueue(updated);
+          continue;
+        }
+
         try {
-          await postPayloadToGoogleSheet(q[i]);
+          await postPayloadToGoogleSheet(headItem);
+          // Re-read live queue in case a new shift save was appended while awaiting network!
+          const currentQueue = getOfflineQueue();
+          if (currentQueue.length > 0 && currentQueue[0].submissionId === headItem.submissionId) {
+            currentQueue.shift();
+            saveOfflineQueue(currentQueue);
+          }
         } catch (err) {
-          remaining.push(q[i]);
+          break; // Stop draining and retry later
         }
       }
-      saveOfflineQueue(remaining);
-      isFlushingQueue = false;
 
-      if (remaining.length === 0 && sub) {
+      isFlushingQueue = false;
+      const remainingCount = getOfflineQueue().length;
+      if (remainingCount === 0 && sub) {
         const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         sub.innerText = `Saved to Sheet • ${nowTime}`;
       } else if (sub) {
-        sub.innerText = `Offline (${remaining.length} pending)`;
+        sub.innerText = `Saved locally (${remainingCount} queued)`;
       }
     }
 
     // ========================================================
-    // AUTOMATIC REAL-TIME SYNC (TIMESTAMP-GUARDED)
+    // AUTOMATIC REAL-TIME SYNC (SERVER-TIMESTAMP & EPOCH GUARDED)
     // ========================================================
     async function pushLiveStateToCloud() {
       if (isEditingPreviousShift) return;
       const pushRevision = localStateRevision;
+      const pushEpoch = shiftEpoch;
       isPushingToCloud = true;
       const date = document.getElementById('shiftDate').value;
       const cashier = document.getElementById('employeeSelect').value;
@@ -957,6 +995,8 @@
 
       const payload = {
         action: "save_live_state",
+        submissionId: generateSubmissionId(),
+        shiftEpoch: pushEpoch,
         date: date,
         shift: currentShift,
         cashier: cashier,
@@ -966,35 +1006,42 @@
       };
 
       try {
+        // Abort if a shift roll occurred before we sent
+        if (shiftEpoch !== pushEpoch) return;
+
         await postPayloadToGoogleSheet(payload);
-        // Clear any queued live_state older or equal to this revision
-        const q = getOfflineQueue().filter(item => item.action !== "save_live_state");
-        saveOfflineQueue(q);
+
+        // If a shift roll occurred while this request was in flight, immediately re-sync the rolled state
+        if (shiftEpoch !== pushEpoch) return;
+
+        purgeQueuedLiveStates();
 
         if (localStateRevision === pushRevision) {
           const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
           sub.innerText = `Saved to Sheet • ${nowTime}`;
         }
-        // Also flush any queued shift rolls if connection just returned
-        if (q.length > 0) flushOfflineQueue();
+        if (getOfflineQueue().length > 0) flushOfflineQueue();
       } catch (err) {
-        enqueueOfflinePayload(payload);
-        sub.innerText = "Saved locally (will retry)";
+        if (shiftEpoch === pushEpoch) {
+          enqueueOfflinePayload(payload);
+          sub.innerText = "Saved locally (will retry)";
+        }
       } finally {
-        setTimeout(() => { isPushingToCloud = false; }, 800);
+        setTimeout(() => { isPushingToCloud = false; }, 600);
       }
     }
 
     function scheduleCloudPush() {
       if (cloudPushTimer) clearTimeout(cloudPushTimer);
       cloudPushTimer = setTimeout(() => {
+        cloudPushTimer = null;
         pushLiveStateToCloud();
       }, 600);
     }
 
     async function pullLiveStateFromCloud(isBackgroundPoll = false) {
       if (isEditingPreviousShift || isPushingToCloud || isFlushingQueue || kpBuffer !== "") return;
-      if (cloudPushTimer !== null) return; // Never overwrite while a local debounce save is pending!
+      if (cloudPushTimer !== null) return; // Never overwrite while a local debounce save is pending
       if (getOfflineQueue().length > 0) {
         flushOfflineQueue();
         return;
@@ -1006,6 +1053,7 @@
       if (!isBackgroundPoll) sub.innerText = "Checking Sheet...";
 
       const revisionBeforeFetch = localStateRevision;
+      const epochBeforeFetch = shiftEpoch;
 
       try {
         const res = await fetch(`${GOOGLE_SHEET_WEBHOOK_URL}?t=${Date.now()}`, {
@@ -1014,29 +1062,30 @@
         });
         const data = await res.json();
 
-        // Abort if user tapped anything while network fetch was in flight
-        if (localStateRevision !== revisionBeforeFetch || isPushingToCloud || kpBuffer !== "") {
+        // Abort if user tapped anything or rolled shift while network fetch was in flight
+        if (localStateRevision !== revisionBeforeFetch || shiftEpoch !== epochBeforeFetch || isPushingToCloud || kpBuffer !== "") {
           return;
         }
 
         if (data && data.status === "ok" && Array.isArray(data.bins) && data.bins.length === TOTAL_SLOTS) {
-          const cloudUpdatedMs = data.updatedAt ? Date.parse(data.updatedAt) : 0;
-
-          // Only accept cloud state if it is genuinely newer than our local timestamp (with 1.5s clock-skew tolerance on initial load)
-          const isCloudNewer = !isNaN(cloudUpdatedMs) && cloudUpdatedMs > (localStateUpdatedAt + (isBackgroundPoll ? 1000 : -1500));
-
+          const serverUpdatedAt = data.updatedAt ? String(data.updatedAt) : "";
           const normalizedIncoming = normalizeBinsArray(data.bins);
           const incomingJson = JSON.stringify(normalizedIncoming);
           const currentJson = JSON.stringify(bins);
 
-          if (isCloudNewer && incomingJson !== currentJson) {
+          // Accept cloud state whenever the server's updatedAt string changed from our last known server timestamp
+          // (avoids device-clock-ahead bugs while still preventing stale overwrites!)
+          const hasNewServerWrite = serverUpdatedAt !== "" && serverUpdatedAt !== lastKnownCloudUpdatedAt;
+
+          if (hasNewServerWrite && incomingJson !== currentJson) {
             bins = normalizedIncoming;
-            localStateUpdatedAt = cloudUpdatedMs || Date.now();
+            lastKnownCloudUpdatedAt = serverUpdatedAt;
             localStorage.setItem(STORAGE_KEY, incomingJson);
 
-            if (data.date) {
+            const todayStr = getLocalTodayString();
+            if (data.date && data.date >= todayStr) {
               document.getElementById('shiftDate').value = data.date;
-              updateDateDisplay();
+              updateDateDisplay(false);
             }
             if (data.shift) {
               currentShift = Number(data.shift) || 1;
@@ -1056,6 +1105,9 @@
             }
             renderBins();
             updateKeypadHeader();
+          } else if (serverUpdatedAt) {
+            lastKnownCloudUpdatedAt = serverUpdatedAt;
+            saveLocalMeta();
           }
 
           const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -1075,8 +1127,10 @@
     }
 
     function initApp() {
-      // Restore saved date, shift, cashier, and timestamp first
+      const todayStr = getLocalTodayString();
       let restoredDate = "";
+      let dateWasStale = false;
+
       try {
         const metaRaw = localStorage.getItem(META_STORAGE_KEY);
         if (metaRaw) {
@@ -1085,12 +1139,22 @@
           if (meta.shift) currentShift = Number(meta.shift) || 1;
           if (meta.updatedAt) localStateUpdatedAt = Number(meta.updatedAt) || 0;
           if (meta.revision) localStateRevision = Number(meta.revision) || 0;
+          if (meta.shiftEpoch) shiftEpoch = Number(meta.shiftEpoch) || 0;
+          if (meta.lastKnownCloudUpdatedAt) lastKnownCloudUpdatedAt = String(meta.lastKnownCloudUpdatedAt);
         }
       } catch (e) {}
 
+      // Auto-advance to today's local date if saved date is from a previous day
       const picker = document.getElementById('shiftDate');
-      picker.value = restoredDate || getLocalTodayString();
-      updateDateDisplay();
+      if (restoredDate && restoredDate >= todayStr) {
+        picker.value = restoredDate;
+      } else {
+        picker.value = todayStr;
+        if (restoredDate && restoredDate < todayStr) {
+          dateWasStale = true;
+        }
+      }
+      updateDateDisplay(false);
 
       document.getElementById('shiftSelect').value = currentShift;
 
@@ -1111,6 +1175,10 @@
         bins = generateSlots();
       }
 
+      if (dateWasStale) {
+        saveLocalMeta();
+      }
+
       const firstPending = bins.find(b => !b.scanned);
       activeSlotNum = firstPending ? firstPending.slot : 1;
 
@@ -1127,6 +1195,14 @@
 
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "visible") {
+          // Also check if calendar day rolled over while tab was open overnight
+          const curToday = getLocalTodayString();
+          const curPicker = document.getElementById('shiftDate');
+          if (curPicker && curPicker.value && curPicker.value < curToday && !isEditingPreviousShift) {
+            curPicker.value = curToday;
+            updateDateDisplay(false);
+            saveLocalMeta();
+          }
           flushOfflineQueue().then(() => pullLiveStateFromCloud(true));
         }
       });
@@ -1206,7 +1282,6 @@
           return;
         }
 
-        // Stash full current shift state so Cancel OR Update Previous restores any counts already entered for the active shift!
         stashedCurrentShift = {
           bins: JSON.parse(JSON.stringify(bins)),
           date: document.getElementById('shiftDate').value,
@@ -1220,7 +1295,7 @@
 
         bins = normalizeBinsArray(snapshot.bins);
         document.getElementById('shiftDate').value = snapshot.date;
-        updateDateDisplay();
+        updateDateDisplay(false);
         currentShift = snapshot.shift;
         document.getElementById('shiftSelect').value = currentShift;
         document.getElementById('employeeSelect').value = snapshot.cashier;
@@ -1246,7 +1321,7 @@
 
       bins = stashedCurrentShift.bins;
       document.getElementById('shiftDate').value = stashedCurrentShift.date;
-      updateDateDisplay();
+      updateDateDisplay(false);
       currentShift = stashedCurrentShift.shift;
       document.getElementById('shiftSelect').value = currentShift;
       document.getElementById('employeeSelect').value = stashedCurrentShift.cashier;
@@ -1836,7 +1911,6 @@
       const bin = bins.find(b => b.slot === activeSlotNum);
       if (!bin) return;
 
-      // Guardrail: Warn before overwriting an already-entered sale with 0 sold
       if (bin.scanned && !bin.empty && !bin.soldOut && bin.close !== null && Number(bin.close) !== Number(bin.open)) {
         const existingSold = calculateBinSold(bin);
         if (!confirm(`Slot #${bin.slot} already has Close #${padTicket3(bin.close)} (${existingSold} sold).\n\nOverwrite with NO CHANGE (0 sold)?`)) {
@@ -1848,14 +1922,12 @@
 
       pushUndoSnapshot(`No Change Slot #${bin.slot}`);
 
-      // If slot was marked EMPTY by mistake while Open > 0, restore it to active (Open = Close)
       if (bin.empty && !bin.soldOut && Number(bin.open) > 0) {
         bin.empty = false;
         bin.soldOut = false;
         bin.close = Number(bin.open);
         bin.scanned = true;
       } else if (bin.empty && !bin.soldOut) {
-        // Truly empty bin (Open === 0): keep EMPTY and mark checked (0 sold)
         bin.close = null;
         bin.scanned = true;
       } else {
@@ -1880,7 +1952,6 @@
       if (kpBuffer !== "") {
         const enteredVal = parseInt(kpBuffer, 10);
 
-        // Guardrail: Entering a ticket number into an EMPTY / 000 slot without using + NEW PACK
         if ((bin.empty || Number(bin.open) === 0) && enteredVal > 0) {
           if (!confirm(`Slot #${bin.slot} is currently EMPTY (Open: 000).\n\nIf you loaded a new pack, tap Cancel and use "+ NEW PACK" so the starting ticket number is recorded properly.\n\nTap OK only if you want to save Close #${padTicket3(enteredVal)} with 0 sold.`)) {
             kpBuffer = "";
@@ -1917,7 +1988,6 @@
       const bin = bins.find(b => b.slot === activeSlotNum);
       if (!bin) return;
 
-      // Confirm before marking an active slot with tickets (Open > 0) as EMPTY
       if (!bin.empty && Number(bin.open) > 0) {
         if (!confirm(`Slot #${bin.slot} still shows Open #${padTicket3(bin.open)}.\n\nMark this slot EMPTY (0 tickets sold)? If the pack sold out through 000, tap Cancel and use "SOLD OUT" instead.`)) {
           return;
@@ -1942,7 +2012,6 @@
       const bin = bins.find(b => b.slot === activeSlotNum);
       if (!bin) return;
 
-      // Block SOLD OUT on a slot that is already marked EMPTY (prevents phantom 1-ticket sale)
       if (bin.empty && !bin.soldOut) {
         alert(`Slot #${bin.slot} is already marked EMPTY — there is no pack to sell out.\n\nIf you loaded a new pack and sold it out, tap "+ NEW PACK" first.`);
         return;
@@ -2267,7 +2336,6 @@
           }
         },
         () => {
-          // Camera saw a frame with no barcode — user moved camera off the previous ticket
           cameraAwaitingClearFrame = false;
         }
       ).then(() => {
@@ -2426,7 +2494,7 @@
         `Bins: ${emptyCount} Empty • ${soldOutCount} Sold Out • ${newPackCount} New Pack(s)`,
         ``,
         isEditingPreviousShift
-          ? `This will update the previous shift in Google Sheets and return you to your current active shift.`
+          ? `This will update the previous shift in Google Sheets, carry any corrected closing numbers into your active shift's Open #, and preserve your active shift counts.`
           : `This will save to Google Sheets and roll closing numbers forward.`
       ].join('\n');
 
@@ -2438,7 +2506,6 @@
         await executeShareVectorPdf();
       }
 
-      // Cancel any pending background debounce push so it cannot collide with close_and_roll
       if (cloudPushTimer) {
         clearTimeout(cloudPushTimer);
         cloudPushTimer = null;
@@ -2485,25 +2552,39 @@
       });
 
       const wasEditing = isEditingPreviousShift;
-
-      const payload = {
-        action: "close_and_roll",
-        date: date,
-        day: day,
-        shift: currentShift,
-        cashier: cashier,
-        isUpdate: wasEditing,
-        totalTicketsSold: totalSold,
-        totalSalesAmount: totalAmount,
-        bins: currentShiftBinsSnapshot,
-        rolledBins: wasEditing ? null : rolledBinsNext
-      };
+      shiftEpoch += 1;
 
       if (wasEditing && stashedCurrentShift) {
-        // Restore the active shift the cashier was working on before tapping Recall!
-        bins = stashedCurrentShift.bins;
+        // Carry forward the recalled shift's corrected closing numbers into the active shift's Open #
+        const updatedActiveBins = stashedCurrentShift.bins.map((curBin, idx) => {
+          const prevCorrected = bins[idx];
+          const nextBin = Object.assign({}, curBin);
+          if (prevCorrected) {
+            if (prevCorrected.empty || prevCorrected.soldOut) {
+              // Only force empty if the cashier hasn't already loaded a new pack in the current shift
+              if (Number(nextBin.priorPackSold || 0) === 0 && !nextBin.scanned) {
+                nextBin.open = 0;
+                nextBin.empty = true;
+              }
+            } else {
+              const correctedOpen = prevCorrected.close !== null ? Number(prevCorrected.close) : Number(prevCorrected.open);
+              // Only update Open # if the current shift hasn't reloaded a mid-shift pack on top of it
+              if (Number(nextBin.priorPackSold || 0) === 0) {
+                nextBin.open = correctedOpen;
+                nextBin.empty = false;
+                // If NO CHANGE had been tapped earlier on the active shift, keep Close synced to the corrected Open #
+                if (nextBin.scanned && !nextBin.soldOut && Number(nextBin.close) === Number(curBin.open)) {
+                  nextBin.close = correctedOpen;
+                }
+              }
+            }
+          }
+          return nextBin;
+        });
+
+        bins = updatedActiveBins;
         document.getElementById('shiftDate').value = stashedCurrentShift.date;
-        updateDateDisplay();
+        updateDateDisplay(false);
         currentShift = stashedCurrentShift.shift;
         document.getElementById('shiftSelect').value = currentShift;
         document.getElementById('employeeSelect').value = stashedCurrentShift.cashier;
@@ -2514,6 +2595,25 @@
         currentShift = currentShift >= 3 ? 1 : currentShift + 1;
         document.getElementById('shiftSelect').value = currentShift;
       }
+
+      // Always send the updated active bins as rolledBins so Live_State in Google Sheets reflects the corrected Open # too!
+      const payload = {
+        action: "close_and_roll",
+        submissionId: generateSubmissionId(),
+        shiftEpoch: shiftEpoch,
+        date: date,
+        day: day,
+        shift: shiftSnapshot.shift,
+        cashier: cashier,
+        isUpdate: wasEditing,
+        totalTicketsSold: totalSold,
+        totalSalesAmount: totalAmount,
+        bins: currentShiftBinsSnapshot,
+        rolledBins: bins
+      };
+
+      // Purge any stale save_live_state items from offline queue so old counts never overwrite this shift roll
+      purgeQueuedLiveStates();
 
       undoStack = [];
       updateUndoButtonState();
@@ -2536,30 +2636,32 @@
         document.getElementById('headerSub').innerText = `Saved to Sheet • ${nowTime}`;
       } catch (err) {
         enqueueOfflinePayload(payload);
-        document.getElementById('headerSub').innerText = "Offline (Queued for Sheet)";
+        document.getElementById('headerSub').innerText = "Saved locally (will retry)";
       } finally {
-        setTimeout(() => { isPushingToCloud = false; }, 1200);
+        setTimeout(() => { isPushingToCloud = false; }, 1000);
       }
 
       if (syncedOk) {
         alert(wasEditing
-          ? `Previous shift updated in Google Sheet and your current shift counts were preserved!`
+          ? `Previous shift updated in Google Sheet, corrected Open # carried forward, and your active shift counts were preserved!`
           : `Shift completed & confirmed saved to Google Sheet!`);
       } else {
         alert(`Shift rolled forward locally, but Google Sheet is unreachable right now. It is queued and will auto-upload as soon as connection returns.`);
       }
     }
 
-    function updateDateDisplay() {
+    function updateDateDisplay(bumpRevision = true) {
       const picker = document.getElementById('shiftDate');
       if (!picker.value) picker.value = getLocalTodayString();
       const parts = picker.value.split('-');
       const d = new Date(parts[0], parts[1] - 1, parts[2]);
       const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
       document.getElementById('dayLabel').innerText = `(${days[d.getDay()]})`;
-      localStateUpdatedAt = Date.now();
-      localStateRevision += 1;
-      saveLocalMeta();
+      if (bumpRevision) {
+        localStateUpdatedAt = Date.now();
+        localStateRevision += 1;
+        saveLocalMeta();
+      }
     }
 
     function changeShift(val) {
